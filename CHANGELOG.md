@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `sdd fix-bugs`: a multi-source bug-fix orchestrator for GitHub, GitLab, and Jira. It selects issues interactively or with `--label`/`--jql`/`--issues`/`--limit`, creates one `sdd/bugfix-<YYYYMMDD-HHmm>` branch from a fetched base, runs the `bug-fix` skill once per issue, and writes prompts, per-issue JSON results, and `summary.json` under `.sdd/bugfix-runs/`. Supports `--resume`, `--dry-run`, `--fail-fast`, `--stash`, `--push`, `--output json` (NDJSON), agent auto-detection through `sdd.json`, and `claude`/`codex`/`opencode` adapters with managed rate limits and per-issue timeouts. Tokens are read only from environment variables and the saved config stores their names.
+
 ## [5.0.0] - 2026-11-27
 
 ### Added

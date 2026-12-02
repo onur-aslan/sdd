@@ -1,0 +1,12 @@
+export { runFixBugs } from './runner.js';
+export { formatFixBugsHelp } from './help.js';
+export { parseFixBugsArgs, FIX_BUGS_HELP } from './args.js';
+export { resolveBugfixConfig, readConfigFile, saveConfigFile, sanitizeConfigForDisk, parseDuration } from './config.js';
+export { createGit, nextBranchName, formatBranchStamp } from './git.js';
+export { createGithubSource, githubApiBase, normalizeGithubIssue } from './sources/github.js';
+export { createGitlabSource, gitlabApiBase, normalizeGitlabIssue } from './sources/gitlab.js';
+export { createJiraSource, jiraApiBase, normalizeJiraIssue, adfToText } from './sources/jira.js';
+export { requestJson, parseRetryAfter } from './http.js';
+export { detectAgent, findInstalledAgents, buildAgentInvocation, runAgentProcess } from './agents.js';
+export { extractJsonObject, validateBugFixResult, normalizeBugFixResult, createBlockedResult } from './result.js';
+export { buildIssuePrompt, promptFileName, resultFileName } from './prompt.js';

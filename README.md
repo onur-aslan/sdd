@@ -139,6 +139,38 @@ deep-spec -> sdd-developer
 bug-fix
 ```
 
+#### 3. Batch Bug Fixing from an Issue Tracker
+
+`sdd fix-bugs` pulls selected GitHub, GitLab, or Jira issues into one branch and
+runs the `bug-fix` skill once per issue, sequentially. Each run writes
+`.sdd/bugfix-runs/<timestamp>/` with the prompts, structured results, and a
+`summary.json`.
+
+```bash
+# Interactive first run: choose the source, base URL, auth, and token env names.
+sdd fix-bugs
+
+# CI or scripted use
+GITHUB_TOKEN=... sdd fix-bugs --source github --repo acme/app --label bug \
+  --limit 5 --base develop --agent codex --output json
+
+# Include explicit issues and push the batch branch when finished
+sdd fix-bugs --source jira --jql 'project = APP AND type = Bug' \
+  --issues APP-12,APP-15 --push
+
+# Resume an interrupted run, or inspect it without changing anything
+sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
+sdd fix-bugs --dry-run --source gitlab --project group/app --label bug
+```
+
+The wizard saves `.sdd/bugfix.json`; it stores token **environment variable
+names** only. Credentials are read from `GITHUB_TOKEN`, `GITLAB_TOKEN`, or
+`JIRA_EMAIL` + `JIRA_TOKEN`. `--no-save` and `--no-interactive` keep the command
+CI-safe. Exit codes are `0` (all selected issues fixed), `1` (at least one not
+fixed), and `2` (preflight failure such as missing auth, a dirty tree, a missing
+base branch, or no supported agent). Cursor and automatic PR/MR creation are out
+of scope for v1.
+
 ### Core Skills
 
 | Skill | Command | Description |

@@ -1,0 +1,264 @@
+import { spawnSync } from 'node:child_process';
+
+import { PreflightError } from './errors.js';
+
+export class GitError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'GitError';
+  }
+}
+
+export function formatBranchStamp(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+}
+
+export function uniqueName(base, exists) {
+  let candidate = base;
+  let counter = 2;
+
+  while (exists(candidate)) {
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+
+  return candidate;
+}
+
+export function nextBranchName(date = new Date(), existingNames = []) {
+  const existing = new Set(existingNames);
+
+  return uniqueName(`sdd/bugfix-${formatBranchStamp(date)}`, (candidate) => existing.has(candidate));
+}
+
+export function resolveBranchName({ requested = null, date = new Date(), exists = () => false } = {}) {
+  const has = typeof exists === 'function'
+    ? exists
+    : (name) => Array.isArray(exists) && exists.includes(name);
+
+  return requested || uniqueName(`sdd/bugfix-${formatBranchStamp(date)}`, has);
+}
+
+function isRuntimePath(filePath) {
+  const normalized = filePath.replace(/\\/g, '/').replace(/^"|"$/g, '');
+
+  return normalized === '.sdd/bugfix.json'
+    || normalized.endsWith('/.sdd/bugfix.json')
+    || normalized.startsWith('.sdd/bugfix-runs/')
+    || normalized.includes('/.sdd/bugfix-runs/')
+    || normalized === '.sdd/bugfix-runs'
+    || normalized.endsWith('/.sdd/bugfix-runs');
+}
+
+export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = null } = {}) {
+  const execute = run || ((args, options = {}) => {
+    const result = spawnSyncImpl
+      ? spawnSyncImpl('git', args, { cwd, encoding: 'utf8', windowsHide: true })
+      : spawnSync('git', args, {
+        cwd,
+        encoding: 'utf8',
+        windowsHide: true,
+        ...options
+      });
+
+    return {
+      status: result.status,
+      stdout: result.stdout || '',
+      stderr: result.stderr || '',
+      error: result.error || null
+    };
+  });
+
+  const attempt = (args, options) => execute(args, options);
+
+  const required = (args, message) => {
+    const result = attempt(args);
+
+    if (result.error || result.status !== 0) {
+      throw new PreflightError(`${message}${result.stderr ? `: ${result.stderr.trim().split('\n')[0]}` : ''}`);
+    }
+
+    return result;
+  };
+
+  return {
+    cwd,
+    run: attempt,
+
+    repositoryRoot() {
+      const result = attempt(['rev-parse', '--show-toplevel']);
+
+      if (result.error || result.status !== 0) {
+        return null;
+      }
+
+      return result.stdout.trim();
+    },
+
+    isRepo() {
+      const result = attempt(['rev-parse', '--is-inside-work-tree']);
+
+      return !result.error && result.status === 0 && result.stdout.trim() === 'true';
+    },
+
+    isDirty() {
+      const result = required(['status', '--porcelain', '--untracked-files=all'], 'Unable to read the Git working tree');
+      const entries = result.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trimEnd())
+        .filter(Boolean)
+        .map((line) => line.slice(3).trim())
+        .filter((filePath) => !isRuntimePath(filePath));
+
+      return entries.length > 0;
+    },
+
+    stash() {
+      const result = attempt(['stash', 'push', '--include-untracked', '-m', 'sdd fix-bugs: automatic stash']);
+
+      if (result.error || result.status !== 0) {
+        throw new PreflightError('Unable to stash the dirty working tree.');
+      }
+
+      return !/No local changes/i.test(result.stdout);
+    },
+
+    stashPop() {
+      const result = attempt(['stash', 'pop']);
+
+      if (result.error || result.status !== 0) {
+        throw new GitError('Unable to restore the stashed working tree. Run "git stash pop" manually.');
+      }
+
+      return true;
+    },
+
+    fetch(remote, branch = null) {
+      const remoteName = branch === null ? 'origin' : remote;
+      const branchName = branch === null ? remote : branch;
+
+      required(['fetch', remoteName, branchName], `Unable to fetch ${remoteName}/${branchName}`);
+      return true;
+    },
+
+    remoteHead() {
+      return this.resolveOriginHead();
+    },
+
+    remoteBranchExists(branch) {
+      return this.verifyRef(`refs/remotes/origin/${branch}`) || this.verifyRef(`origin/${branch}`);
+    },
+
+    resolveOriginHead() {
+      const symbolic = attempt(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+
+      if (!symbolic.error && symbolic.status === 0 && symbolic.stdout.trim()) {
+        return symbolic.stdout.trim().replace(/^origin\//, '');
+      }
+
+      const remote = attempt(['remote', 'show', 'origin']);
+
+      if (!remote.error && remote.status === 0) {
+        const match = /HEAD branch:\s*(\S+)/.exec(remote.stdout);
+
+        if (match) {
+          return match[1];
+        }
+      }
+
+      for (const candidate of ['main', 'master']) {
+        const ref = attempt(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${candidate}`]);
+
+        if (!ref.error && ref.status === 0) {
+          return candidate;
+        }
+      }
+
+      const current = attempt(['rev-parse', '--abbrev-ref', 'HEAD']);
+
+      if (!current.error && current.status === 0) {
+        const name = current.stdout.trim();
+
+        if (name && name !== 'HEAD') {
+          return name;
+        }
+      }
+
+      return 'main';
+    },
+
+    verifyRef(ref) {
+      const result = attempt(['rev-parse', '--verify', '--quiet', ref]);
+
+      return !result.error && result.status === 0;
+    },
+
+    listLocalBranches() {
+      const result = attempt(['for-each-ref', '--format=%(refname:short)', 'refs/heads']);
+
+      if (result.error || result.status !== 0) {
+        return [];
+      }
+
+      return result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    },
+
+    branchExists(name) {
+      return this.verifyRef(`refs/heads/${name}`);
+    },
+
+    currentBranch() {
+      const result = attempt(['rev-parse', '--abbrev-ref', 'HEAD']);
+
+      return !result.error && result.status === 0 ? result.stdout.trim() : null;
+    },
+
+    createBranch(name, startRef) {
+      const switched = attempt(['switch', '-c', name, startRef]);
+
+      if (!switched.error && switched.status === 0) {
+        return true;
+      }
+
+      const checkedOut = attempt(['checkout', '-b', name, startRef]);
+
+      if (!checkedOut.error && checkedOut.status === 0) {
+        return true;
+      }
+
+      throw new PreflightError(`Unable to create branch ${name} from ${startRef}`);
+    },
+
+    switchCreate(name, startRef) {
+      return this.createBranch(name, startRef);
+    },
+
+    switchBranch(name) {
+      const switched = attempt(['switch', name]);
+
+      if (!switched.error && switched.status === 0) {
+        return true;
+      }
+
+      const checkedOut = attempt(['checkout', name]);
+
+      if (!checkedOut.error && checkedOut.status === 0) {
+        return true;
+      }
+
+      throw new PreflightError(`Unable to switch to branch ${name}`);
+    },
+
+    push(branch) {
+      const result = attempt(['push', '-u', 'origin', branch]);
+
+      if (result.error || result.status !== 0) {
+        throw new GitError(`Unable to push ${branch} to origin${result.stderr ? `: ${result.stderr.trim().split('\n')[0]}` : ''}`);
+      }
+
+      return true;
+    }
+  };
+}
