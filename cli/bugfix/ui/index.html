@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDD fix-bugs</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Spec Driven Development</p>
+      <h1>fix-bugs <span>settings</span></h1>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill" id="repo-pill">checking repository…</span>
+      <span class="pill" id="branch-pill">branch —</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card form-card">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Configuration</p>
+          <h2>Pick the source and run settings</h2>
+        </div>
+        <span class="path" id="config-path">.sdd/bugfix.json</span>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite">Loading settings…</div>
+
+      <form id="settings-form" autocomplete="off">
+        <fieldset>
+          <legend>Source</legend>
+          <div class="grid two">
+            <label>
+              <span>Bug source</span>
+              <select id="source" name="source">
+                <option value="github">GitHub</option>
+                <option value="gitlab">GitLab</option>
+                <option value="jira">Jira</option>
+              </select>
+            </label>
+            <label>
+              <span>Token environment variable</span>
+              <input id="token-env" name="token-env" placeholder="GITHUB_TOKEN" spellcheck="false">
+              <small>Only the variable name is saved. Never paste a token here. GitHub and GitLab use the gh/glab CLI login when no fallback token is set.</small>
+            </label>
+          </div>
+
+          <div class="source-panel" data-source-panel="github">
+            <div class="grid two">
+              <label>
+                <span>Repository</span>
+                <input id="github-repo" name="github-repo" placeholder="owner/repo" spellcheck="false">
+              </label>
+              <label>
+                <span>GitHub base URL</span>
+                <input id="github-base-url" name="github-base-url" placeholder="https://github.com" spellcheck="false">
+                <small>Use your self-hosted URL for GitHub Enterprise.</small>
+              </label>
+            </div>
+          </div>
+
+          <div class="source-panel" data-source-panel="gitlab" hidden>
+            <div class="grid two">
+              <label>
+                <span>Project</span>
+                <input id="gitlab-project" name="gitlab-project" placeholder="group/project" spellcheck="false">
+              </label>
+              <label>
+                <span>GitLab base URL</span>
+                <input id="gitlab-base-url" name="gitlab-base-url" placeholder="https://gitlab.com" spellcheck="false">
+              </label>
+            </div>
+          </div>
+
+          <div class="source-panel" data-source-panel="jira" hidden>
+            <div class="grid two">
+              <label>
+                <span>Jira base URL</span>
+                <input id="jira-base-url" name="jira-base-url" placeholder="https://your-domain.atlassian.net" spellcheck="false">
+              </label>
+              <label>
+                <span>Account email</span>
+                <input id="jira-email" name="jira-email" placeholder="dev@example.com" spellcheck="false">
+              </label>
+            </div>
+            <div class="grid two">
+              <label>
+                <span>Auth mode</span>
+                <select id="jira-auth" name="jira-auth">
+                  <option value="basic">Basic (email + token)</option>
+                  <option value="bearer">Bearer token</option>
+                </select>
+              </label>
+              <label>
+                <span>API version</span>
+                <select id="jira-api-version" name="jira-api-version">
+                  <option value="3">3 (Jira Cloud)</option>
+                  <option value="2">2 (self-hosted / older)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="env-strip" id="env-strip" aria-label="Environment variables"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Selection</legend>
+          <div class="grid three">
+            <label>
+              <span>Labels</span>
+              <input id="labels" name="labels" placeholder="bug, checkout" spellcheck="false">
+              <small>Comma-separated. Empty means no label filter.</small>
+            </label>
+            <label>
+              <span>State</span>
+              <input id="state" name="state" placeholder="open" spellcheck="false">
+              <small>Provider-specific, e.g. open or closed.</small>
+            </label>
+            <label>
+              <span>Limit</span>
+              <input id="limit" name="limit" type="number" min="1" step="1" placeholder="all">
+              <small>Maximum number of issues.</small>
+            </label>
+          </div>
+          <div class="grid two">
+            <label>
+              <span>Explicit issues</span>
+              <input id="issues" name="issues" placeholder="142, 139 or APP-12, APP-15" spellcheck="false">
+              <small>Optional. When set, list filters are ignored.</small>
+            </label>
+            <label>
+              <span>Jira JQL</span>
+              <textarea id="jql" name="jql" rows="2" placeholder="project = APP AND type = Bug"></textarea>
+              <small>Jira only. You can also build a query from labels and state.</small>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Run</legend>
+          <div class="grid three">
+            <label>
+              <span>Base branch</span>
+              <input id="base" name="base" placeholder="origin/HEAD" spellcheck="false">
+            </label>
+            <label>
+              <span>Agent</span>
+              <select id="agent" name="agent">
+                <option value="auto">Auto-detect</option>
+                <option value="claude">Claude</option>
+                <option value="codex">Codex</option>
+                <option value="opencode">OpenCode</option>
+              </select>
+            </label>
+            <label>
+              <span>Output</span>
+              <select id="output" name="output">
+                <option value="text">Text</option>
+                <option value="json">NDJSON</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid two">
+            <label>
+              <span>Max turns</span>
+              <input id="max-turns" name="max-turns" type="number" min="1" step="1" value="10">
+            </label>
+            <label>
+              <span>Timeout</span>
+              <input id="timeout" name="timeout" placeholder="30m" spellcheck="false">
+              <small>Examples: 90s, 30m, 2h.</small>
+            </label>
+          </div>
+          <div class="check-row">
+            <label class="check"><input id="stash" name="stash" type="checkbox"> Stash a dirty working tree</label>
+            <label class="check"><input id="push" name="push" type="checkbox"> Push the batch branch</label>
+            <label class="check"><input id="fail-fast" name="fail-fast" type="checkbox"> Stop after the first non-fixed issue</label>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" id="save" class="button secondary">Save settings</button>
+          <button type="button" id="test" class="button secondary">Test connection</button>
+          <button type="button" id="dry-run" class="button secondary">Dry-run preview</button>
+          <button type="button" id="run" class="button primary">Run fix-bugs</button>
+          <button type="button" id="stop" class="button danger" hidden>Stop run</button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Environment</p>
+            <h2>Readiness</h2>
+          </div>
+        </div>
+        <div id="readiness" class="readiness"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Provider</p>
+            <h2>Connection test</h2>
+          </div>
+          <span class="badge" id="connection-badge">not tested</span>
+        </div>
+        <div id="connection-output" class="output empty">Test the current provider settings to list matching issues.</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Preview</p>
+            <h2>Dry run</h2>
+          </div>
+          <span class="badge" id="dry-run-badge">not run</span>
+        </div>
+        <pre id="dry-run-output" class="output empty">Preview the branch, agent, and issue selection without changing the repository.</pre>
+      </section>
+
+      <section class="card log-card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Execution</p>
+            <h2>Run log</h2>
+          </div>
+          <span class="badge" id="run-badge">idle</span>
+        </div>
+        <pre id="run-output" class="output log empty">A real run creates a branch, runs the agent, and writes .sdd/bugfix-runs artifacts.</pre>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -32,8 +32,12 @@ Run options:
   --no-interactive                 Never prompt (for CI)
   --no-save                        Do not write .sdd/bugfix.json
   --output <text|json>             Human summary or NDJSON results
+  --ui                             Open the local settings and run interface
+  --port <n>                       UI port (default: random free port)
+  --no-open                        Do not open the UI in a browser
   --help                           Show this help
 
-Credentials are read only from environment variables such as GITHUB_TOKEN,
-GITLAB_TOKEN, JIRA_EMAIL, and JIRA_TOKEN. Token values are never written to disk.`;
+GitHub and GitLab use the authenticated gh/glab CLI session when available;
+fall back to GITHUB_TOKEN/GITLAB_TOKEN for CI. Jira uses JIRA_EMAIL + JIRA_TOKEN.
+Token values are never written to disk.`;
 }

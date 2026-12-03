@@ -250,7 +250,8 @@ export function runAgentProcess({
   env = process.env,
   timeoutMs = 30 * 60_000,
   spawnImpl = nodeSpawn,
-  platform = process.platform
+  platform = process.platform,
+  signal = null
 }) {
   let input = null;
 
@@ -265,8 +266,11 @@ export function runAgentProcess({
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    let cancelled = false;
     let settled = false;
     let timer = null;
+    let abortListener = null;
+    let child = null;
 
     const finish = (result) => {
       if (settled) {
@@ -279,10 +283,17 @@ export function runAgentProcess({
         clearTimeout(timer);
       }
 
+      if (abortListener && signal) {
+        signal.removeEventListener('abort', abortListener);
+      }
+
       resolve(result);
     };
 
-    let child;
+    if (signal?.aborted) {
+      finish({ stdout: '', stderr: '', code: null, timedOut: false, cancelled: true, error: null });
+      return;
+    }
 
     try {
       child = spawnPortable(spawnImpl, command, args, {
@@ -299,7 +310,7 @@ export function runAgentProcess({
         child?.stdin?.end();
       }
     } catch (error) {
-      finish({ stdout: '', stderr: error.message, code: null, timedOut: false, error });
+      finish({ stdout: '', stderr: error.message, code: null, timedOut: false, cancelled, error });
       return;
     }
 
@@ -315,20 +326,44 @@ export function runAgentProcess({
     });
 
     child.on('error', (error) => {
-      finish({ stdout, stderr, code: null, timedOut, error });
+      finish({ stdout, stderr, code: null, timedOut, cancelled, error });
     });
 
     child.on('close', (code) => {
-      finish({ stdout, stderr, code, timedOut, error: null });
+      finish({ stdout, stderr, code, timedOut, cancelled, error: null });
     });
+
+    if (signal) {
+      abortListener = () => {
+        if (settled || cancelled) {
+          return;
+        }
+
+        cancelled = true;
+        killTree(child, { spawnImpl, platform });
+        setTimeout(() => {
+          finish({ stdout, stderr, code: null, timedOut: false, cancelled: true, error: null });
+        }, 5000).unref?.();
+      };
+
+      signal.addEventListener('abort', abortListener, { once: true });
+
+      if (signal.aborted) {
+        abortListener();
+      }
+    }
 
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
+        if (settled || cancelled) {
+          return;
+        }
+
         timedOut = true;
         killTree(child, { spawnImpl, platform });
         // Give the process tree a moment to exit, then resolve so the batch can continue.
         setTimeout(() => {
-          finish({ stdout, stderr, code: null, timedOut: true, error: null });
+          finish({ stdout, stderr, code: null, timedOut: true, cancelled, error: null });
         }, 5000).unref?.();
       }, timeoutMs);
       timer.unref?.();

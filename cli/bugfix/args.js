@@ -13,7 +13,8 @@ const VALUE_FLAGS = {
   'max-turns': 'maxTurns',
   timeout: 'timeout',
   output: 'output',
-  resume: 'resume'
+  resume: 'resume',
+  port: 'port'
 };
 
 const BOOLEAN_FLAGS = {
@@ -23,6 +24,8 @@ const BOOLEAN_FLAGS = {
   stash: 'stash',
   'no-interactive': 'noInteractive',
   'no-save': 'noSave',
+  ui: 'ui',
+  'no-open': 'noOpen',
   help: 'help'
 };
 
@@ -59,6 +62,9 @@ Run options:
   --no-interactive               Never prompt (for CI)
   --no-save                      Do not write .sdd/bugfix.json
   --output <text|json>           Human summary or NDJSON results
+  --ui                           Open the local settings and run interface
+  --port <n>                     UI port (default: random free port)
+  --no-open                      Do not open the UI in a browser
   --help                         Show this help
 
 Environment:
@@ -176,6 +182,19 @@ export function parseFixBugsArgs(argv = []) {
     }
 
     options.maxTurns = maxTurns;
+  }
+
+  if (options.port !== undefined) {
+    const port = Number.parseInt(options.port, 10);
+
+    if (!Number.isInteger(port)
+      || port < 0
+      || port > 65_535
+      || String(port) !== String(options.port).trim()) {
+      throw new Error('--port must be an integer between 0 and 65535.');
+    }
+
+    options.port = port;
   }
 
   if (options.output !== undefined && !['text', 'json'].includes(options.output)) {

@@ -307,6 +307,7 @@ export function configForPersistence(config) {
     base: config.base,
     maxTurns: config.maxTurns,
     timeout: config.timeout,
+    output: config.output,
     github: config.github,
     gitlab: config.gitlab,
     jira: config.jira

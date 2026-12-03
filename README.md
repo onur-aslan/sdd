@@ -147,10 +147,20 @@ runs the `bug-fix` skill once per issue, sequentially. Each run writes
 `summary.json`.
 
 ```bash
+# GitHub and GitLab use the authenticated CLI session; no token setup needed.
+gh auth login
+sdd fix-bugs --source github --repo acme/app --label bug --limit 5
+
+glab auth login
+sdd fix-bugs --source gitlab --project group/app --label bug
+
 # Interactive first run: choose the source, base URL, auth, and token env names.
 sdd fix-bugs
 
-# CI or scripted use
+# Local settings and run interface (127.0.0.1 only)
+sdd fix-bugs --ui
+
+# CI or scripted use: token environment variables remain a fallback
 GITHUB_TOKEN=... sdd fix-bugs --source github --repo acme/app --label bug \
   --limit 5 --base develop --agent codex --output json
 
@@ -163,9 +173,21 @@ sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
 sdd fix-bugs --dry-run --source gitlab --project group/app --label bug
 ```
 
-The wizard saves `.sdd/bugfix.json`; it stores token **environment variable
-names** only. Credentials are read from `GITHUB_TOKEN`, `GITLAB_TOKEN`, or
-`JIRA_EMAIL` + `JIRA_TOKEN`. `--no-save` and `--no-interactive` keep the command
+`--ui` starts a dependency-free local web interface on `127.0.0.1`, prints a
+one-time session URL, and opens it in the browser (`--no-open` skips the browser
+and `--port <n>` pins the port). From there you can select the provider, save
+`.sdd/bugfix.json`, test the provider connection, preview a dry run, start a real
+run with live logs, and stop the active agent.
+
+GitHub and GitLab use the authenticated `gh`/`glab` CLI session by default
+(`gh auth login`, `glab auth login`). If the CLI is unavailable or logged out,
+the command falls back to `GITHUB_TOKEN`/`GITLAB_TOKEN` for CI. Jira uses
+`JIRA_EMAIL` + `JIRA_TOKEN`.
+
+The wizard and the UI save `.sdd/bugfix.json`; both store token **environment
+variable names** only. The UI shows the CLI authentication state, treats missing
+token variables as optional when the matching CLI is authenticated, and rejects
+pasted token values. `--no-save` and `--no-interactive` keep the command
 CI-safe. Exit codes are `0` (all selected issues fixed), `1` (at least one not
 fixed), and `2` (preflight failure such as missing auth, a dirty tree, a missing
 base branch, or no supported agent). Cursor and automatic PR/MR creation are out

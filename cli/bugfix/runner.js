@@ -240,7 +240,9 @@ function collectSecrets(env, config) {
     config.gitlab?.tokenEnv,
     config.jira?.tokenEnv,
     'GITHUB_TOKEN',
+    'GH_TOKEN',
     'GITLAB_TOKEN',
+    'GLAB_TOKEN',
     'JIRA_TOKEN'
   ].filter(Boolean);
 
@@ -276,7 +278,9 @@ export async function runFixBugs(options = {}) {
     gitFactory = createGit,
     sourceFactory = createSource,
     detectAgentFn = detectAgent,
-    runAgentFn = runAgentProcess
+    runAgentFn = runAgentProcess,
+    config: providedConfig = null,
+    signal = null
   } = options;
 
   let config = null;
@@ -293,9 +297,27 @@ export async function runFixBugs(options = {}) {
       return { exitCode: 0, output: formatFixBugsHelp() };
     }
 
+    if (args.ui) {
+      const { startUiServer } = await import('./ui.js');
+      const ui = await startUiServer({
+        cwd,
+        env,
+        port: args.port ?? 0,
+        open: !args.noOpen,
+        fetchImpl,
+        spawnImpl,
+        platform
+      });
+
+      return {
+        exitCode: 0,
+        output: `SDD fix-bugs UI: ${ui.url}\nPress Ctrl+C to stop the server.`
+      };
+    }
+
     jsonMode = args.output === 'json' || jsonMode;
 
-    config = await resolveBugfixConfig({
+    config = providedConfig || await resolveBugfixConfig({
       options: args,
       env,
       cwd,
@@ -380,7 +402,16 @@ export async function runFixBugs(options = {}) {
       }
     }
 
-    const source = sourceFactory({ config, env, fetchImpl, sleep, now });
+    const source = await sourceFactory({
+      config,
+      env,
+      fetchImpl,
+      sleep,
+      now,
+      cwd,
+      platform,
+      spawnImpl
+    });
     const selection = await selectIssues({
       source,
       config,
@@ -483,6 +514,12 @@ export async function runFixBugs(options = {}) {
         processed += 1;
         const { issue, failure } = entry;
 
+        if (signal?.aborted) {
+          stopped = true;
+          progress('[sdd] Run cancelled.');
+          break;
+        }
+
         if (completed.has(String(issue.id))) {
           progress(`[${processed}/${total}] #${issue.id}  ${issue.title || '(skipped)'} — already completed, skipping`);
           continue;
@@ -511,7 +548,8 @@ export async function runFixBugs(options = {}) {
               env,
               timeoutMs,
               spawnImpl,
-              platform
+              platform,
+              signal
             })) || {};
           } catch (error) {
             agentResult = { stdout: '', stderr: error.message, code: null, timedOut: false, error };
@@ -519,7 +557,14 @@ export async function runFixBugs(options = {}) {
 
           let result;
 
-          if (agentResult.timedOut) {
+          if (agentResult.cancelled) {
+            result = createBlockedResult({
+              issue,
+              maxTurns: config.maxTurns,
+              reason: 'Agent run was cancelled.'
+            });
+            stopped = true;
+          } else if (agentResult.timedOut) {
             result = createBlockedResult({
               issue,
               maxTurns: config.maxTurns,
@@ -556,6 +601,10 @@ export async function runFixBugs(options = {}) {
           writeResult(issue, result);
           const commitMessage = result.status === 'fixed' && result.commit?.message ? ` (${result.commit.message})` : '';
           progress(`      ${statusIcon(result.status)} ${result.status}${commitMessage}`);
+
+          if (agentResult.cancelled) {
+            break;
+          }
         }
 
         if (config.failFast && summary.runs[summary.runs.length - 1]?.status !== 'fixed') {
@@ -620,7 +669,9 @@ export async function runFixBugs(options = {}) {
     ];
 
     if (stopped) {
-      lines.push('Stopped early because of --fail-fast.');
+      lines.push(signal?.aborted
+        ? 'Stopped by the user.'
+        : 'Stopped early because of --fail-fast.');
     }
 
     return { exitCode, output: lines.join('\n') };
