@@ -248,10 +248,11 @@ export function runAgentProcess({
   prompt = null,
   cwd = process.cwd(),
   env = process.env,
-  timeoutMs = 30 * 60_000,
+  timeoutMs = 2 * 60 * 60_000,
   spawnImpl = nodeSpawn,
   platform = process.platform,
-  signal = null
+  signal = null,
+  onOutput = null
 }) {
   let input = null;
 
@@ -315,13 +316,33 @@ export function runAgentProcess({
     }
 
     child.stdout?.on('data', (chunk) => {
+      const text = chunk.toString();
+
       if (stdout.length < MAX_OUTPUT_BYTES) {
-        stdout += chunk.toString();
+        stdout += text;
+      }
+
+      if (typeof onOutput === 'function') {
+        try {
+          onOutput(text, 'stdout');
+        } catch {
+          // Progress callbacks must never break the agent run.
+        }
       }
     });
     child.stderr?.on('data', (chunk) => {
+      const text = chunk.toString();
+
       if (stderr.length < MAX_OUTPUT_BYTES) {
-        stderr += chunk.toString();
+        stderr += text;
+      }
+
+      if (typeof onOutput === 'function') {
+        try {
+          onOutput(text, 'stderr');
+        } catch {
+          // Progress callbacks must never break the agent run.
+        }
       }
     });
 

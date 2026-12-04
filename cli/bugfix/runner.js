@@ -261,6 +261,69 @@ function statusIcon(status) {
   return '⚠';
 }
 
+function createAgentOutputTracker(progress, { intervalMs = 1_200, maxChars = 220 } = {}) {
+  let buffer = '';
+  let lastWriteAt = 0;
+  let pending = null;
+  let stopped = false;
+
+  const write = (line) => {
+    const text = String(line).replace(/\s+/g, ' ').trim();
+
+    if (!text) {
+      return;
+    }
+
+    const clipped = text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
+    progress(`      │ ${clipped}`);
+  };
+
+  return {
+    push(chunk) {
+      if (stopped) {
+        return;
+      }
+
+      buffer += String(chunk);
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+      const line = [...lines].reverse().find((entry) => entry.trim());
+
+      if (!line) {
+        return;
+      }
+
+      const nowMs = Date.now();
+
+      if (nowMs - lastWriteAt < intervalMs) {
+        pending = line;
+        return;
+      }
+
+      lastWriteAt = nowMs;
+      pending = null;
+      write(line);
+    },
+
+    flush() {
+      if (pending) {
+        write(pending);
+        pending = null;
+      }
+
+      if (buffer.trim()) {
+        write(buffer);
+        buffer = '';
+      }
+    },
+
+    stop() {
+      this.flush();
+      stopped = true;
+    }
+  };
+}
+
 export async function runFixBugs(options = {}) {
   const {
     argv = [],
@@ -295,6 +358,26 @@ export async function runFixBugs(options = {}) {
 
     if (args.help) {
       return { exitCode: 0, output: formatFixBugsHelp() };
+    }
+
+    if (args.daemon) {
+      const { runDaemon } = await import('./daemon.js');
+
+      return runDaemon({
+        cwd,
+        env,
+        fetchImpl,
+        gitFactory,
+        sourceFactory,
+        detectAgentFn,
+        runAgentFn,
+        platform,
+        spawnImpl,
+        now,
+        sleep,
+        output: stdout,
+        signal
+      });
     }
 
     if (args.ui) {
@@ -493,6 +576,8 @@ export async function runFixBugs(options = {}) {
     }
 
     const emitted = [];
+    const fixedIssues = [];
+    const warnings = [];
     const allIssues = [
       ...selection.issues.map((issue) => ({ issue, failure: null })),
       ...selection.failures.map((failure) => ({ issue: failure.issue, failure: failure.reason }))
@@ -539,6 +624,13 @@ export async function runFixBugs(options = {}) {
           const promptAbsolute = path.join(runDir, promptFileName(issue.id));
           const promptRelative = path.relative(repositoryRoot, promptAbsolute).split(path.sep).join('/');
           const invocation = buildAgentInvocation(agent.id, promptRelative);
+          const agentOutput = createAgentOutputTracker(progress);
+          const startedAtMs = Date.now();
+          const heartbeat = setInterval(() => {
+            const seconds = Math.max(1, Math.round((Date.now() - startedAtMs) / 1_000));
+            progress(`      … agent still running (${seconds}s)`);
+          }, 15_000);
+          heartbeat.unref?.();
           let agentResult;
 
           try {
@@ -549,10 +641,14 @@ export async function runFixBugs(options = {}) {
               timeoutMs,
               spawnImpl,
               platform,
-              signal
+              signal,
+              onOutput: agentOutput.push
             })) || {};
           } catch (error) {
             agentResult = { stdout: '', stderr: error.message, code: null, timedOut: false, error };
+          } finally {
+            clearInterval(heartbeat);
+            agentOutput.stop();
           }
 
           let result;
@@ -563,6 +659,7 @@ export async function runFixBugs(options = {}) {
               maxTurns: config.maxTurns,
               reason: 'Agent run was cancelled.'
             });
+            warnings.push(`#${issue.id}: run cancelled.`);
             stopped = true;
           } else if (agentResult.timedOut) {
             result = createBlockedResult({
@@ -570,12 +667,15 @@ export async function runFixBugs(options = {}) {
               maxTurns: config.maxTurns,
               reason: `Agent timed out after ${config.timeout}.`
             });
+            warnings.push(`#${issue.id}: agent timed out after ${config.timeout}.`);
           } else if (agentResult.error) {
+            const reason = agentResult.error.message || agentResult.stderr || 'unknown error';
             result = createBlockedResult({
               issue,
               maxTurns: config.maxTurns,
-              reason: `Agent failed: ${agentResult.error.message || agentResult.stderr || 'unknown error'}.`
+              reason: `Agent failed: ${reason}.`
             });
+            warnings.push(`#${issue.id}: agent failed: ${reason}.`);
           } else {
             const parsed = extractJsonObject(agentResult.stdout);
 
@@ -585,6 +685,7 @@ export async function runFixBugs(options = {}) {
                 maxTurns: config.maxTurns,
                 reason: 'The agent did not return a parseable bug-fix JSON object.'
               });
+              warnings.push(`#${issue.id}: agent did not return parseable bug-fix JSON.`);
             } else {
               const errors = validateBugFixResult(parsed);
 
@@ -595,12 +696,25 @@ export async function runFixBugs(options = {}) {
                   maxTurns: config.maxTurns,
                   reason: `The agent returned an invalid bug-fix result: ${errors[0]}.`
                 });
+
+              if (errors.length > 0) {
+                warnings.push(`#${issue.id}: invalid bug-fix result: ${errors[0]}.`);
+              }
             }
           }
 
           writeResult(issue, result);
+
+          if (result.status === 'fixed' && result.commit?.created) {
+            fixedIssues.push(issue);
+          }
+
           const commitMessage = result.status === 'fixed' && result.commit?.message ? ` (${result.commit.message})` : '';
           progress(`      ${statusIcon(result.status)} ${result.status}${commitMessage}`);
+
+          if (result.status === 'blocked' && result.unresolved_issues?.[0]) {
+            progress(`      ⚠ ${result.unresolved_issues[0]}`);
+          }
 
           if (agentResult.cancelled) {
             break;
@@ -609,6 +723,7 @@ export async function runFixBugs(options = {}) {
 
         if (config.failFast && summary.runs[summary.runs.length - 1]?.status !== 'fixed') {
           stopped = true;
+          warnings.push('Stopped early because of --fail-fast.');
           progress('[sdd] --fail-fast: stopping after the first issue that was not fixed.');
           break;
         }
@@ -632,8 +747,41 @@ export async function runFixBugs(options = {}) {
         git.push(branch);
       } catch (error) {
         pushError = error;
+        warnings.push(`Push failed: ${error.message}`);
         progress(`[sdd] ${error.message}`);
       }
+    }
+
+    const closedIssues = [];
+    const closeFailures = [];
+
+    if (config.push && !pushError && fixedIssues.length > 0) {
+      if (typeof source.closeIssue !== 'function') {
+        closeFailures.push({ id: null, message: 'The provider does not support closing issues.' });
+      } else {
+        for (const issue of fixedIssues) {
+          try {
+            await source.closeIssue(issue.id);
+            closedIssues.push(String(issue.id));
+            progress(`      closed #${issue.id}`);
+          } catch (error) {
+            closeFailures.push({ id: String(issue.id), message: error.message || String(error) });
+            progress(`      could not close #${issue.id}: ${error.message || String(error)}`);
+          }
+        }
+      }
+    }
+
+    for (const entry of closeFailures) {
+      warnings.push(entry.id ? `Could not close #${entry.id}: ${entry.message}` : entry.message);
+    }
+
+    if (fixedIssues.length > 0 && !config.push) {
+      warnings.push('Fixed issues were not closed because the branch was not pushed.');
+    }
+
+    if (fixedIssues.length > 0 && pushError) {
+      warnings.push('Fixed issues were not closed because the push failed.');
     }
 
     const runs = summary.runs || [];
@@ -645,6 +793,17 @@ export async function runFixBugs(options = {}) {
 
     const counts = countRuns(runs);
     const countText = Object.entries(counts).map(([status, count]) => `${count} ${status}`).join(', ');
+    const closedText = closedIssues.length > 0
+      ? `Closed: ${closedIssues.map((id) => `#${id}`).join(', ')}`
+      : '';
+    const closeFailureText = closeFailures.length > 0
+      ? `Close failed: ${closeFailures.map((entry) => (entry.id ? `#${entry.id}: ${entry.message}` : entry.message)).join('; ')}`
+      : '';
+    const closeSkipText = fixedIssues.length === 0
+      ? ''
+      : (!config.push
+        ? 'Fixed issues were not closed because the branch was not pushed.'
+        : (pushError ? 'Fixed issues were not closed because the push failed.' : ''));
 
     if (jsonMode) {
       stderr.write(`${redact(`Branch: ${branch}\nSummary: ${countText || '0 issues'}\nOutput: ${relativeForDisplay(cwd, runDir)}`)}\n`);
@@ -653,9 +812,22 @@ export async function runFixBugs(options = {}) {
         stderr.write(`Pushed origin/${branch}\n`);
       }
 
+      if (closedText) {
+        stderr.write(`${redact(closedText)}\n`);
+      }
+
+      if (closeFailureText) {
+        stderr.write(`${redact(closeFailureText)}\n`);
+      }
+
+      if (closeSkipText) {
+        stderr.write(`${redact(closeSkipText)}\n`);
+      }
+
       return {
         exitCode,
-        output: emitted.map((result) => redact(JSON.stringify(result))).join('\n')
+        output: emitted.map((result) => redact(JSON.stringify(result))).join('\n'),
+        warnings: warnings.map((entry) => redact(entry))
       };
     }
 
@@ -668,13 +840,25 @@ export async function runFixBugs(options = {}) {
         : `Next: git push -u origin ${branch}`
     ];
 
+    if (closedText) {
+      lines.push(closedText);
+    }
+
+    if (closeFailureText) {
+      lines.push(closeFailureText);
+    }
+
+    if (closeSkipText) {
+      lines.push(closeSkipText);
+    }
+
     if (stopped) {
       lines.push(signal?.aborted
         ? 'Stopped by the user.'
         : 'Stopped early because of --fail-fast.');
     }
 
-    return { exitCode, output: lines.join('\n') };
+    return { exitCode, output: lines.join('\n'), warnings: warnings.map((entry) => redact(entry)) };
   } catch (error) {
     if (stashActive && activeGit) {
       try {

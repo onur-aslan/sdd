@@ -5,9 +5,9 @@ Usage:
   sdd fix-bugs [options]
 
 Source options:
-  --source <github|gitlab|jira>
-  --repo <owner/repo>              GitHub repository
-  --project <group/project>        GitLab project
+  --source <github|gitlab|jira>    Default: saved config or origin remote host
+  --repo <owner/repo>              GitHub repository (default: origin remote)
+  --project <group/project>        GitLab project (default: origin remote)
   --label <label>                  Repeatable or comma-separated
   --state <state>                  Provider issue state
   --jql <jql>                      Jira JQL query
@@ -17,13 +17,13 @@ Source options:
 Git options:
   --base <branch>                  Remote base branch (default: origin/HEAD)
   --branch <name>                  Override the generated branch name
-  --push                           Push the batch branch when finished
+  --push                           Push the batch branch and close fixed issues
   --stash                          Auto stash/pop a dirty work tree
 
 Agent options:
   --agent <claude|codex|opencode>  Override auto-detection
   --max-turns <n>                  Passed to the bug-fix skill (default: 10)
-  --timeout <duration>             Per-issue timeout (default: 30m; also 90s, 2h, or seconds)
+  --timeout <duration>             Per-issue timeout (default: 2h; also 90s, 30m, or seconds)
 
 Run options:
   --resume <run-dir>               Continue an existing run directory
@@ -33,6 +33,7 @@ Run options:
   --no-save                        Do not write .sdd/bugfix.json
   --output <text|json>             Human summary or NDJSON results
   --ui                             Open the local settings and run interface
+  --daemon                         Run the saved schedule in the background
   --port <n>                       UI port (default: random free port)
   --no-open                        Do not open the UI in a browser
   --help                           Show this help

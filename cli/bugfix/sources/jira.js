@@ -77,11 +77,20 @@ export function adfToText(value) {
     .trim();
 }
 
-function buildJql({ jql, labels, state }) {
-  if (jql) {
-    return jql;
+function appendJqlClause(jql, clause) {
+  const orderBy = /\border\s+by\b/i.exec(jql);
+
+  if (!orderBy) {
+    return `(${jql}) AND ${clause}`;
   }
 
+  const head = jql.slice(0, orderBy.index).trim();
+  const tail = jql.slice(orderBy.index).trim();
+
+  return `${head} AND ${clause} ${tail}`;
+}
+
+function buildJql({ jql, labels, state }) {
   const clauses = [];
   const labelList = splitLabelList(labels);
   const quoted = labelList.map((label) => `"${label.replace(/"/g, '\\"')}"`);
@@ -96,11 +105,17 @@ function buildJql({ jql, labels, state }) {
     clauses.push(`status = "${String(state).replace(/"/g, '\\"')}"`);
   }
 
-  if (clauses.length === 0) {
+  if (!jql && clauses.length === 0) {
     throw new PreflightError('Jira requires --jql (or --label/--state to build a JQL query).');
   }
 
-  return clauses.join(' AND ');
+  let query = jql || '';
+
+  for (const clause of clauses) {
+    query = query ? appendJqlClause(query, clause) : clause;
+  }
+
+  return query;
 }
 
 export function normalizeJiraIssue(raw, { baseUrl, comments = [] } = {}) {
@@ -143,8 +158,65 @@ export function createJiraSource({ config, token, fetchImpl = globalThis.fetch, 
     headers.Authorization = `Basic ${Buffer.from(`${config.email}:${token}`).toString('base64')}`;
   }
 
-  const request = (url) => requestJson(url, { fetchImpl, headers, sleep, now });
+  const request = (url, options = {}) => requestJson(url, {
+    fetchImpl,
+    sleep,
+    now,
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {})
+    }
+  });
   const fields = 'summary,description,labels,comment,status';
+
+  async function fetchLabels() {
+    const labels = new Set();
+    let startAt = 0;
+
+    while (true) {
+      const payload = await request(buildUrl(apiBase, '/label', { startAt, maxResults: 100 }));
+      const values = Array.isArray(payload?.values) ? payload.values : [];
+
+      for (const entry of values) {
+        const name = typeof entry === 'string' ? entry : entry?.name;
+
+        if (name) {
+          labels.add(name);
+        }
+      }
+
+      startAt += values.length;
+
+      if (
+        values.length < 100
+        || payload?.isLast === true
+        || (Number.isInteger(payload?.total) && startAt >= payload.total)
+      ) {
+        break;
+      }
+    }
+
+    return [...labels].sort((left, right) => left.localeCompare(right));
+  }
+
+  async function fetchStates() {
+    const payload = await request(buildUrl(apiBase, '/status'));
+    const states = new Set();
+
+    if (Array.isArray(payload)) {
+      for (const entry of payload) {
+        const name = typeof entry === 'string' ? entry : entry?.name;
+
+        if (name) {
+          states.add(name);
+        }
+      }
+    }
+
+    return [...states].sort((left, right) => left.localeCompare(right));
+  }
 
   async function search(jql, limit) {
     const url = buildUrl(apiBase, '/search', {
@@ -182,11 +254,40 @@ export function createJiraSource({ config, token, fetchImpl = globalThis.fetch, 
       return issues.map((entry) => normalizeJiraIssue(entry, { baseUrl: config.baseUrl }));
     },
 
+    async listFilterOptions() {
+      const [labels, states] = await Promise.all([fetchLabels(), fetchStates()]);
+      return { labels, states };
+    },
+
     async getIssue(id) {
       const url = buildUrl(apiBase, `/issue/${encodeURIComponent(id)}`, { fields });
       const raw = await request(url);
 
       return normalizeJiraIssue(raw, { baseUrl: config.baseUrl });
+    },
+
+    async closeIssue(id) {
+      const key = encodeURIComponent(id);
+      const transitionsUrl = buildUrl(apiBase, `/issue/${key}/transitions`, { expand: 'transitions.fields' });
+      const payload = await request(transitionsUrl);
+      const transitions = Array.isArray(payload?.transitions) ? payload.transitions : [];
+      const transition = transitions.find((entry) => entry?.to?.statusCategory?.key === 'done');
+
+      if (!transition) {
+        throw new PreflightError(`Jira issue ${id} has no transition to a done status.`);
+      }
+
+      const body = { transition: { id: String(transition.id) } };
+      const allowedResolutions = transition.fields?.resolution?.allowedValues;
+
+      if (Array.isArray(allowedResolutions) && allowedResolutions.length > 0) {
+        body.fields = { resolution: { name: allowedResolutions[0].name } };
+      }
+
+      await request(buildUrl(apiBase, `/issue/${key}/transitions`), {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
     }
   };
 }

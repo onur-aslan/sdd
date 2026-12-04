@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 import {
   CONFIG_RELATIVE_PATH,
@@ -19,6 +20,17 @@ import { checkCliAuth } from './cli-auth.js';
 import { createSource } from './sources/index.js';
 import { makeRedactor } from './result.js';
 import { PreflightError } from './errors.js';
+import {
+  DAEMON_LOG_RELATIVE_PATH,
+  clearDaemonStop,
+  clearSchedule,
+  normalizeSchedule,
+  readDaemonStatus,
+  readLogTail,
+  readSchedule,
+  requestDaemonStop,
+  writeSchedule
+} from './schedule.js';
 
 const HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -187,6 +199,24 @@ export function buildConfigFromForm(raw = {}, cwd = process.cwd(), { dryRun = fa
     tokenEnv: text(jiraInput.tokenEnv) || DEFAULT_CONFIG.jira.tokenEnv,
     jql
   };
+
+  if ((source === 'github' && !github.repo) || (source === 'gitlab' && !gitlab.project)) {
+    let inferred = null;
+
+    try {
+      inferred = createGit({ cwd }).inferRepository();
+    } catch {
+      inferred = null;
+    }
+
+    if (source === 'github' && !github.repo && inferred?.target && (!inferred.source || inferred.source === 'github')) {
+      github.repo = inferred.target;
+    }
+
+    if (source === 'gitlab' && !gitlab.project && inferred?.target && (!inferred.source || inferred.source === 'gitlab')) {
+      gitlab.project = inferred.target;
+    }
+  }
 
   if (source === 'github' && !github.repo) {
     throw new PreflightError('GitHub repository is required (owner/repo).');
@@ -384,6 +414,21 @@ async function defaultRunFixBugs(options) {
   return runFixBugs(options);
 }
 
+function spawnDaemonProcess({ cwd, env }) {
+  const script = fileURLToPath(new URL('../../bin/sdd.js', import.meta.url));
+  const child = spawn(process.execPath, [script, 'fix-bugs', '--daemon'], {
+    cwd,
+    env,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  });
+
+  child.on('error', () => {});
+  child.unref();
+  return child;
+}
+
 export async function startUiServer({
   cwd = process.cwd(),
   env = process.env,
@@ -401,6 +446,8 @@ export async function startUiServer({
   openUrlFn = openBrowser,
   platform = process.platform,
   spawnImpl = undefined,
+  spawnDaemonFn = spawnDaemonProcess,
+  autoStartDaemon = true,
   cliAuthFn = checkCliAuth
 } = {}) {
   const sessionToken = randomBytes(24).toString('hex');
@@ -440,6 +487,37 @@ export async function startUiServer({
     ...(runAgentFn ? { runAgentFn } : {})
   });
 
+  const ensureDaemon = () => {
+    const current = readDaemonStatus(cwd, now());
+
+    if (current?.running) {
+      return { running: true, starting: false, pid: current.pid ?? null, status: current };
+    }
+
+    try {
+      const child = spawnDaemonFn({ cwd, env });
+      return { running: false, starting: true, pid: child?.pid ?? null, status: null };
+    } catch (error) {
+      throw new PreflightError(`The schedule was saved, but the daemon could not start: ${error.message || String(error)}`);
+    }
+  };
+
+  const scheduleState = () => {
+    const state = readSchedule(cwd);
+    const daemon = readDaemonStatus(cwd, now());
+    const logPath = daemon?.runningLogPath || daemon?.lastRun?.logPath || DAEMON_LOG_RELATIVE_PATH;
+    const log = readLogTail(cwd, logPath);
+
+    return {
+      schedule: state.schedule,
+      schedulePath: state.path,
+      scheduleExists: state.exists,
+      scheduleInvalid: state.invalid,
+      daemon,
+      log
+    };
+  };
+
   const authorized = (req, url) => {
     const header = req.headers['x-sdd-token'];
     const query = url.searchParams.get('token');
@@ -451,6 +529,7 @@ export async function startUiServer({
     const fileState = readConfigFile(cwd);
     const form = configToForm(fileState.config);
     let git = { repo: null };
+    let inferred = null;
     let installed = [];
     let detected = null;
     let agentError = null;
@@ -460,11 +539,19 @@ export async function startUiServer({
       const repo = gitClient.repositoryRoot();
 
       if (repo) {
+        try {
+          inferred = gitClient.inferRepository ? gitClient.inferRepository() : null;
+        } catch {
+          inferred = null;
+        }
+
         git = {
           repo,
           branch: gitClient.currentBranch ? gitClient.currentBranch() : null,
           dirty: gitClient.isDirty ? Boolean(gitClient.isDirty()) : false,
-          originHead: gitClient.resolveOriginHead ? gitClient.resolveOriginHead() : null
+          originHead: gitClient.resolveOriginHead ? gitClient.resolveOriginHead() : null,
+          branches: gitClient.listRemoteBranches ? gitClient.listRemoteBranches() : [],
+          remote: inferred?.remote || null
         };
       }
     } catch (error) {
@@ -497,6 +584,7 @@ export async function startUiServer({
       configExists: fileState.exists,
       configInvalid: fileState.invalid,
       form,
+      inferred,
       defaults: DEFAULT_CONFIG,
       git,
       agents: {
@@ -529,6 +617,7 @@ export async function startUiServer({
       exitCode: null,
       startedAt: new Date().toISOString(),
       finishedAt: null,
+      warnings: [],
       controller
     };
     const stream = {
@@ -558,6 +647,9 @@ export async function startUiServer({
         }
 
         job.exitCode = Number.isInteger(result?.exitCode) ? result.exitCode : 1;
+        job.warnings = Array.isArray(result?.warnings)
+          ? result.warnings.map((entry) => redact(String(entry)))
+          : [];
       } catch (error) {
         stream.write(`Unexpected failure: ${redact(error.message || String(error))}\n`);
         job.exitCode = 2;
@@ -621,6 +713,59 @@ export async function startUiServer({
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/api/schedule') {
+        json(res, 200, scheduleState());
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/schedule') {
+        const raw = await readJson(req);
+        const repeat = raw.repeat === 'daily' ? 'daily' : (raw.repeat === 'once' ? 'once' : null);
+
+        if (!repeat) {
+          throw new PreflightError('Schedule repeat must be "once" or "daily".');
+        }
+
+        const config = buildConfigFromForm(raw, cwd);
+
+        saveConfigFile(configForPersistence(config), cwd);
+
+        const schedule = normalizeSchedule({
+          runAt: raw.runAt,
+          repeat,
+          config
+        }, now());
+        const savedPath = writeSchedule(schedule, cwd);
+        clearDaemonStop(cwd);
+
+        let daemon;
+
+        try {
+          daemon = ensureDaemon();
+        } catch (error) {
+          clearSchedule(cwd);
+          throw error;
+        }
+
+        json(res, 200, {
+          saved: true,
+          path: savedPath,
+          schedule,
+          daemon
+        });
+        return;
+      }
+
+      if (req.method === 'DELETE' && url.pathname === '/api/schedule') {
+        clearSchedule(cwd);
+        requestDaemonStop(cwd);
+        json(res, 200, {
+          cancelled: true,
+          ...scheduleState()
+        });
+        return;
+      }
+
       if (req.method === 'POST' && url.pathname === '/api/config') {
         const raw = await readJson(req);
         const config = buildConfigFromForm(raw, cwd);
@@ -631,6 +776,43 @@ export async function startUiServer({
           path: savedPath,
           form: configToForm(configForPersistence(config))
         });
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/filter-options') {
+        const raw = await readJson(req);
+        const config = buildConfigFromForm(raw, cwd);
+        const redact = makeRedactor(collectSecrets(env, config));
+
+        try {
+          const source = await sourceFactory({
+            config,
+            env,
+            fetchImpl,
+            sleep,
+            now,
+            cwd,
+            platform,
+            spawnImpl
+          });
+
+          if (typeof source.listFilterOptions !== 'function') {
+            throw new PreflightError('This provider does not support filter options.');
+          }
+
+          const options = await source.listFilterOptions();
+          const labels = Array.isArray(options?.labels)
+            ? [...new Set(options.labels.filter((entry) => typeof entry === 'string' && entry.trim()).map((entry) => entry.trim()))]
+            : [];
+          const states = Array.isArray(options?.states)
+            ? [...new Set(options.states.filter((entry) => typeof entry === 'string' && entry.trim()).map((entry) => entry.trim()))]
+            : [];
+
+          json(res, 200, { ok: true, labels, states });
+        } catch (error) {
+          json(res, 400, { ok: false, error: redact(error.message || 'Could not load filter options.') });
+        }
+
         return;
       }
 
@@ -756,6 +938,7 @@ export async function startUiServer({
           output: job.buffer,
           done: job.done,
           exitCode: job.exitCode,
+          warnings: job.warnings,
           startedAt: job.startedAt,
           finishedAt: job.finishedAt
         });
@@ -806,6 +989,19 @@ export async function startUiServer({
 
   if (open) {
     openUrlFn(url);
+  }
+
+  if (autoStartDaemon) {
+    const state = readSchedule(cwd);
+
+    if (state.exists && !state.invalid && !readDaemonStatus(cwd, now())?.running) {
+      try {
+        clearDaemonStop(cwd);
+        ensureDaemon();
+      } catch {
+        // The UI still opens; the schedule endpoint reports daemon errors.
+      }
+    }
   }
 
   const close = () => new Promise((resolve) => {

@@ -175,9 +175,23 @@ sdd fix-bugs --dry-run --source gitlab --project group/app --label bug
 
 `--ui` starts a dependency-free local web interface on `127.0.0.1`, prints a
 one-time session URL, and opens it in the browser (`--no-open` skips the browser
-and `--port <n>` pins the port). From there you can select the provider, save
-`.sdd/bugfix.json`, test the provider connection, preview a dry run, start a real
-run with live logs, and stop the active agent.
+and `--port <n>` pins the port). The main flow is deliberately small: in a
+GitHub or GitLab checkout the repository/project is detected from the `origin`
+remote and issues load automatically once auth is ready. Select issues from the
+list, then **Preview** a dry run or **Run selected**. **Load issues** refreshes
+the list; Jira still needs its base URL. Advanced settings for auth, filters,
+branch, agent, and safety options stay collapsed until needed. Runs stream live
+logs and can be stopped from the same screen.
+
+Scheduled runs created from the UI (one-time or daily) only process issues
+labeled `sdd-bug`, always push the batch branch, and close issues whose fix was
+verified. Every run starts a new `sdd/bugfix-<timestamp>` branch from the
+selected base branch; `--push` enables the same push-and-close behavior for
+manual runs.
+
+When `--source github` or `--source gitlab` is used without `--repo`/`--project`,
+the CLI also infers the value from `origin`. Explicit flags and saved settings
+still win.
 
 GitHub and GitLab use the authenticated `gh`/`glab` CLI session by default
 (`gh auth login`, `glab auth login`). If the CLI is unavailable or logged out,

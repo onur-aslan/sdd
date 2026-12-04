@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -49,12 +50,14 @@ function form(overrides = {}) {
   };
 }
 
-function fakeGit(cwd) {
+function fakeGit(cwd, inferred = null) {
   return {
     repositoryRoot: () => cwd,
     currentBranch: () => 'main',
     isDirty: () => false,
-    resolveOriginHead: () => 'main'
+    resolveOriginHead: () => 'main',
+    listRemoteBranches: () => ['origin/develop', 'origin/main'],
+    ...(inferred ? { inferRepository: () => inferred } : {})
   };
 }
 
@@ -166,6 +169,24 @@ test('buildConfigFromForm validates provider settings and never accepts secrets'
   assert.equal(configToForm(jira).jira.baseUrl, 'https://jira.example.com');
 });
 
+test('UI form infers GitHub and GitLab targets from origin when omitted', () => {
+  const githubCwd = tempDir();
+  assert.equal(spawnSync('git', ['init'], { cwd: githubCwd, encoding: 'utf8' }).status, 0);
+  assert.equal(
+    spawnSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/app.git'], { cwd: githubCwd, encoding: 'utf8' }).status,
+    0
+  );
+  assert.equal(buildConfigFromForm({ source: 'github', github: {} }, githubCwd).github.repo, 'acme/app');
+
+  const gitlabCwd = tempDir();
+  assert.equal(spawnSync('git', ['init'], { cwd: gitlabCwd, encoding: 'utf8' }).status, 0);
+  assert.equal(
+    spawnSync('git', ['remote', 'add', 'origin', 'git@gitlab.com:group/sub/project.git'], { cwd: gitlabCwd, encoding: 'utf8' }).status,
+    0
+  );
+  assert.equal(buildConfigFromForm({ source: 'gitlab', gitlab: {} }, gitlabCwd).gitlab.project, 'group/sub/project');
+});
+
 test('UI server serves the page, protects the API, and reports state without secrets', async () => {
   const cwd = tempDir();
   let opened = false;
@@ -177,7 +198,13 @@ test('UI server serves the page, protects the API, and reports state without sec
     openUrlFn: () => {
       opened = true;
     },
-    gitFactory: () => fakeGit(cwd),
+    gitFactory: () => fakeGit(cwd, {
+      remote: 'https://github.com/acme/app.git',
+      host: 'github.com',
+      source: 'github',
+      target: 'acme/app',
+      path: 'acme/app'
+    }),
     cliAuthFn: fakeCliAuth,
     sourceFactory: () => ({ listIssues: async () => [], getIssue: async () => ({ comments: [] }) }),
     runFixBugsFn: async () => ({ exitCode: 0, output: '' }),
@@ -187,8 +214,24 @@ test('UI server serves the page, protects the API, and reports state without sec
 
   try {
     const page = await fetch(new URL('/', server.url));
+    const html = await page.text();
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /SDD fix-bugs|fix-bugs/);
+    assert.match(html, /SDD fix-bugs|fix-bugs/);
+    assert.match(html, /Load issues/);
+    assert.match(html, /Advanced settings/);
+    assert.match(html, /issue-list/);
+    assert.match(html, /id="labels-dropdown"/);
+    assert.match(html, /id="labels" name="labels" type="hidden"/);
+    assert.match(html, /<select id="state" name="state">/);
+    assert.match(html, /<select id="limit" name="limit">/);
+    assert.match(html, /id="push" name="push" type="checkbox" checked/);
+    assert.match(html, /<select id="base" name="base">/);
+    assert.match(html, /id="base-input" name="base-input"/);
+    assert.match(html, /id="run-meta"/);
+    assert.match(html, /id="run-warnings"/);
+    assert.match(html, /id="jump-latest"/);
+    assert.doesNotMatch(html, /<input id="(?:state|limit)"/);
+    assert.doesNotMatch(html, /Test connection/);
     assert.equal(opened, false);
 
     const unauthorized = await fetch(new URL('/api/state', server.url));
@@ -198,6 +241,7 @@ test('UI server serves the page, protects the API, and reports state without sec
     assert.equal(status, 200);
     assert.equal(data.git.repo, cwd);
     assert.equal(data.git.branch, 'main');
+    assert.deepEqual(data.git.branches, ['origin/develop', 'origin/main']);
     assert.equal(data.agents.detected.id, 'claude');
     assert.deepEqual(data.agents.installed, ['claude']);
     assert.equal(data.envPresence.GITHUB_TOKEN, true);
@@ -205,6 +249,9 @@ test('UI server serves the page, protects the API, and reports state without sec
     assert.equal(data.cliAuth.github.host, 'github.com');
     assert.equal(data.form.source, 'github');
     assert.equal(data.form.github.repo ?? '', '');
+    assert.equal(data.inferred.source, 'github');
+    assert.equal(data.inferred.target, 'acme/app');
+    assert.equal(data.git.remote, 'https://github.com/acme/app.git');
     assert.doesNotMatch(JSON.stringify(data), /secret-token/);
   } finally {
     await server.close();
@@ -234,6 +281,7 @@ test('UI saves sanitized settings and rejects pasted token values', async () => 
 
     assert.equal(saved.status, 200);
     assert.equal(saved.data.saved, true);
+    assert.equal(saved.data.form.limit, 5);
 
     const configPath = path.join(cwd, CONFIG_RELATIVE_PATH);
     const disk = fs.readFileSync(configPath, 'utf8');
@@ -241,6 +289,7 @@ test('UI saves sanitized settings and rejects pasted token values', async () => 
     assert.match(disk, /acme\/app/);
     assert.match(disk, /GITHUB_TOKEN/);
     assert.match(disk, /bug,checkout/);
+    assert.match(disk, /"limit": 5/);
     assert.doesNotMatch(disk, /supersecret/);
 
     const rejected = await request(server, '/api/config', {
@@ -321,12 +370,65 @@ test('UI connection test lists issues and reads the first issue comments', async
     assert.equal(calls[1].id, '7');
     assert.doesNotMatch(JSON.stringify(data), /secret-token/);
 
+    const explicit = await request(server, '/api/test-connection', {
+      method: 'POST',
+      body: form({ issues: '7, 8' })
+    });
+    assert.equal(explicit.status, 200);
+    assert.equal(explicit.data.count, 2);
+    assert.deepEqual(explicit.data.issues.map((issue) => issue.id), ['7', '8']);
+
     const missing = await request(server, '/api/test-connection', {
       method: 'POST',
       body: form({ github: { repo: 'acme/app', tokenEnv: 'MISSING_TOKEN' } })
     });
     assert.equal(missing.status, 400);
     assert.match(missing.data.error, /Missing credential/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('UI loads provider filter options without exposing credentials', async () => {
+  const cwd = tempDir();
+  const configs = [];
+  const server = await startUiServer({
+    cwd,
+    env: { GITHUB_TOKEN: 'secret-token' },
+    port: 0,
+    open: false,
+    gitFactory: () => fakeGit(cwd),
+    cliAuthFn: fakeCliAuth,
+    sourceFactory: ({ config }) => {
+      configs.push(config);
+      return {
+        async listFilterOptions() {
+          return {
+            labels: ['ui', 'bug', 'ui', ''],
+            states: ['open', 'closed', 'all', 'open']
+          };
+        },
+        listIssues: async () => [],
+        getIssue: async () => ({ comments: [] })
+      };
+    },
+    detectAgentFn: () => ({ id: 'claude', detected: false, warning: null }),
+    findInstalledAgentsFn: () => ['claude']
+  });
+
+  try {
+    const { status, data } = await request(server, '/api/filter-options', {
+      method: 'POST',
+      body: form()
+    });
+
+    assert.equal(status, 200);
+    assert.equal(data.ok, true);
+    assert.deepEqual(data.labels, ['ui', 'bug']);
+    assert.deepEqual(data.states, ['open', 'closed', 'all']);
+    assert.equal(configs[0].github.repo, 'acme/app');
+    assert.equal(configs[0].labels.length, 2);
+    assert.doesNotMatch(JSON.stringify(data), /secret-token/);
   } finally {
     await server.close();
   }
@@ -344,7 +446,7 @@ test('UI dry-run and run capture output and persist settings', async () => {
     }
 
     options.stdout.write('agent: claude\n');
-    return { exitCode: 1, output: 'Summary: 1 blocked' };
+    return { exitCode: 1, output: 'Summary: 1 blocked', warnings: ['#1: agent timed out after 2h.'] };
   };
   const server = await startUiServer({
     cwd,
@@ -383,10 +485,80 @@ test('UI dry-run and run capture output and persist settings', async () => {
     const job = await waitForJob(server, started.data.jobId);
     assert.equal(job.exitCode, 1);
     assert.match(job.output, /agent: claude/);
+    assert.deepEqual(job.warnings, ['#1: agent timed out after 2h.']);
     assert.match(job.output, /Summary: 1 blocked/);
     assert.equal(runCalls[1].config.dryRun, false);
     assert.equal(runCalls[1].signal instanceof AbortSignal, true);
     assert.ok(fs.existsSync(path.join(cwd, CONFIG_RELATIVE_PATH)));
+  } finally {
+    await server.close();
+  }
+});
+
+test('UI schedules one-time and daily runs and cancels the daemon', async () => {
+  const cwd = tempDir();
+  const serverNow = new Date(Date.now() + 60 * 60 * 1_000);
+  const spawned = [];
+  const server = await startUiServer({
+    cwd,
+    port: 0,
+    open: false,
+    now: () => serverNow,
+    autoStartDaemon: false,
+    spawnDaemonFn: () => {
+      spawned.push('spawn');
+      return { pid: 1234 };
+    },
+    gitFactory: () => fakeGit(cwd),
+    cliAuthFn: fakeCliAuth,
+    sourceFactory: () => ({ listIssues: async () => [], getIssue: async () => ({ comments: [] }) }),
+    detectAgentFn: () => ({ id: 'claude', detected: true, warning: null }),
+    findInstalledAgentsFn: () => ['claude']
+  });
+
+  try {
+    const page = await fetch(new URL('/', server.url));
+    const html = await page.text();
+    assert.match(html, /Schedule run/);
+    assert.match(html, /Repeat daily/);
+    assert.match(html, /Cancel schedule/);
+    assert.match(html, /labeled <code>sdd-bug<\/code>/);
+
+    const runAt = new Date(serverNow.getTime() + 60 * 60 * 1_000).toISOString();
+    const oneTime = await request(server, '/api/schedule', {
+      method: 'POST',
+      body: form({ issues: '7, 8', runAt, repeat: 'once' })
+    });
+    assert.equal(oneTime.status, 200);
+    assert.equal(oneTime.data.schedule.repeat, 'once');
+    assert.equal(oneTime.data.schedule.config.issues, null);
+    assert.deepEqual(oneTime.data.schedule.config.labels, ['sdd-bug']);
+    assert.equal(oneTime.data.schedule.config.push, true);
+    assert.equal(spawned.length, 1);
+
+    const scheduleFile = path.join(cwd, '.sdd', 'bugfix-schedule.json');
+    assert.equal(fs.existsSync(scheduleFile), true);
+    assert.doesNotMatch(fs.readFileSync(scheduleFile, 'utf8'), /secret/i);
+
+    const daily = await request(server, '/api/schedule', {
+      method: 'POST',
+      body: form({ issues: '7, 8', runAt, repeat: 'daily' })
+    });
+    assert.equal(daily.status, 200);
+    assert.equal(daily.data.schedule.repeat, 'daily');
+    assert.equal(daily.data.schedule.config.issues, null);
+    assert.deepEqual(daily.data.schedule.config.labels, ['sdd-bug']);
+
+    const state = await request(server, '/api/schedule');
+    assert.equal(state.status, 200);
+    assert.equal(state.data.schedule.repeat, 'daily');
+    assert.equal(state.data.scheduleInvalid, false);
+
+    const cancelled = await request(server, '/api/schedule', { method: 'DELETE' });
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.data.cancelled, true);
+    assert.equal(fs.existsSync(scheduleFile), false);
+    assert.equal(fs.existsSync(path.join(cwd, '.sdd', 'bugfix-daemon.stop')), true);
   } finally {
     await server.close();
   }

@@ -82,11 +82,16 @@ node bin\sdd.js fix-bugs --ui
 ```
 
 1. Open the printed `http://127.0.0.1:<port>/?token=...` URL.
-2. Pick GitHub or GitLab and confirm the readiness panel says the CLI is
-   authenticated.
-3. Click **Test connection** and **Dry-run preview**.
-4. Click **Run fix-bugs** for a real run. A dirty working tree blocks the run
-   unless **Stash a dirty working tree** is checked.
+2. Pick GitHub or GitLab. In a checkout, the repository/project is filled from
+   the `origin` remote and issues load automatically when the CLI is
+   authenticated. Use **Load issues** to refresh. The top bar shows the
+   `gh`/`glab` authentication state. For Jira, the main field is the base URL and
+   the account details live under **Advanced settings**.
+3. Select the issues you want from the list. Use the filter, **Select all**, or
+   **Clear** to adjust the selection.
+4. Click **Preview** for a dry run, then **Run selected** for a real run. A dirty
+   working tree blocks the run unless **Stash a dirty working tree** is checked
+   under **Advanced settings**.
 
 Settings are saved in `.sdd/bugfix.json`. Only token environment variable names
 are stored; the UI never accepts token values.

@@ -27,6 +27,81 @@ export function uniqueName(base, exists) {
   return candidate;
 }
 
+export function parseRemoteUrl(value) {
+  const input = typeof value === 'string' ? value.trim() : '';
+
+  if (!input) {
+    return null;
+  }
+
+  let host = '';
+  let pathPart = '';
+
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(input)) {
+    let url;
+
+    try {
+      url = new URL(input);
+    } catch {
+      return null;
+    }
+
+    if (!['http:', 'https:', 'ssh:', 'git:', 'git+ssh:'].includes(url.protocol)) {
+      return null;
+    }
+
+    host = url.hostname;
+
+    try {
+      pathPart = decodeURIComponent(url.pathname || '');
+    } catch {
+      pathPart = url.pathname || '';
+    }
+  } else {
+    const match = /^(?:[^@/]+@)?([^:/]+):(.+)$/.exec(input);
+
+    if (!match) {
+      return null;
+    }
+
+    host = match[1];
+    pathPart = match[2];
+  }
+
+  host = host.trim().toLowerCase();
+  pathPart = pathPart
+    .replace(/^\/+/, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '');
+
+  const segments = pathPart.split('/').filter(Boolean);
+
+  if (!host || segments.length < 2) {
+    return null;
+  }
+
+  let source = null;
+
+  if (host.includes('github')) {
+    source = 'github';
+  } else if (host.includes('gitlab')) {
+    source = 'gitlab';
+  }
+
+  const repositoryPath = segments.join('/');
+  const target = source === 'github'
+    ? segments.slice(0, 2).join('/')
+    : repositoryPath;
+
+  return {
+    remote: input,
+    host,
+    source,
+    target,
+    path: repositoryPath
+  };
+}
+
 export function nextBranchName(date = new Date(), existingNames = []) {
   const existing = new Set(existingNames);
 
@@ -95,6 +170,20 @@ export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = nul
       }
 
       return result.stdout.trim();
+    },
+
+    remoteUrl(remote = 'origin') {
+      const result = attempt(['remote', 'get-url', remote]);
+
+      return !result.error && result.status === 0 && result.stdout.trim()
+        ? result.stdout.trim()
+        : null;
+    },
+
+    inferRepository(remote = 'origin') {
+      const remoteUrl = this.remoteUrl(remote);
+
+      return remoteUrl ? parseRemoteUrl(remoteUrl) : null;
     },
 
     isRepo() {
@@ -203,6 +292,21 @@ export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = nul
       }
 
       return result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    },
+
+    listRemoteBranches() {
+      const result = attempt(['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin']);
+
+      if (result.error || result.status !== 0) {
+        return [];
+      }
+
+      return [...new Set(
+        result.stdout
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => line && line !== 'origin' && line !== 'origin/HEAD')
+      )].sort((left, right) => left.localeCompare(right));
     },
 
     branchExists(name) {

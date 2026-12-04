@@ -3,6 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 
 import { PreflightError } from './errors.js';
+import { createGit } from './git.js';
 
 export const CONFIG_RELATIVE_PATH = path.join('.sdd', 'bugfix.json');
 
@@ -11,7 +12,7 @@ export const DEFAULT_CONFIG = {
   agent: null,
   base: 'origin/HEAD',
   maxTurns: 10,
-  timeout: '30m',
+  timeout: '2h',
   output: 'text',
   github: {
     baseUrl: 'https://github.com',
@@ -104,7 +105,7 @@ export function saveConfigFile(config, cwd = process.cwd()) {
   return configPath;
 }
 
-export function parseDuration(value, fallback = '30m') {
+export function parseDuration(value, fallback = '2h') {
   const input = String(value ?? fallback).trim().toLowerCase();
   const match = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/.exec(input);
 
@@ -137,13 +138,16 @@ async function ask(rl, question, fallback) {
   return answer || fallback || '';
 }
 
-async function runWizard({ cwd, env, file, options, input, output }) {
+async function runWizard({ cwd, env, file, options, input, output, inferred = null }) {
   const rl = readline.createInterface({ input, output });
 
   try {
     output.write('\nSDD bug-fix setup\n');
 
-    const defaultSource = pick(options.source, env.SDD_BUGFIX_SOURCE, file.source, 'github');
+    const inferredSource = inferred?.source && ['github', 'gitlab'].includes(inferred.source)
+      ? inferred.source
+      : null;
+    const defaultSource = pick(options.source, env.SDD_BUGFIX_SOURCE, file.source, inferredSource, 'github');
     const sourceAnswer = await ask(rl, 'Source (github|jira|gitlab)', defaultSource);
     const source = String(sourceAnswer).toLowerCase();
 
@@ -151,6 +155,9 @@ async function runWizard({ cwd, env, file, options, input, output }) {
       throw new PreflightError(`Unknown source: ${sourceAnswer}`);
     }
 
+    const inferredTarget = inferred?.target && (!inferred.source || inferred.source === source)
+      ? inferred.target
+      : null;
     const base = await ask(rl, 'Base branch', pick(options.base, env.SDD_BUGFIX_BASE, file.base, 'origin/HEAD'));
     const wizard = {
       source,
@@ -162,13 +169,13 @@ async function runWizard({ cwd, env, file, options, input, output }) {
 
     if (source === 'github') {
       wizard.github.baseUrl = await ask(rl, 'GitHub base URL', pick(env.SDD_BUGFIX_GITHUB_BASE_URL, wizard.github.baseUrl));
-      wizard.github.repo = await ask(rl, 'GitHub repository (owner/repo)', pick(options.repo, env.SDD_BUGFIX_REPO, wizard.github.repo));
+      wizard.github.repo = await ask(rl, 'GitHub repository (owner/repo)', pick(options.repo, env.SDD_BUGFIX_REPO, wizard.github.repo, inferredTarget));
       wizard.github.label = await ask(rl, 'Issue label filter (optional)', pick(options.labels.join(','), wizard.github.label, 'bug'));
       wizard.github.state = await ask(rl, 'Issue state (optional)', pick(options.state, wizard.github.state, 'open'));
       wizard.github.tokenEnv = await ask(rl, 'GitHub token environment variable', wizard.github.tokenEnv || 'GITHUB_TOKEN');
     } else if (source === 'gitlab') {
       wizard.gitlab.baseUrl = await ask(rl, 'GitLab base URL', pick(env.SDD_BUGFIX_GITLAB_BASE_URL, wizard.gitlab.baseUrl));
-      wizard.gitlab.project = await ask(rl, 'GitLab project (group/project or id)', pick(options.project, env.SDD_BUGFIX_PROJECT, wizard.gitlab.project));
+      wizard.gitlab.project = await ask(rl, 'GitLab project (group/project or id)', pick(options.project, env.SDD_BUGFIX_PROJECT, wizard.gitlab.project, inferredTarget));
       wizard.gitlab.label = await ask(rl, 'Issue label filter (optional)', pick(options.labels.join(','), wizard.gitlab.label, 'bug'));
       wizard.gitlab.state = await ask(rl, 'Issue state (optional)', pick(options.state, wizard.gitlab.state, 'opened'));
       wizard.gitlab.tokenEnv = await ask(rl, 'GitLab token environment variable', wizard.gitlab.tokenEnv || 'GITLAB_TOKEN');
@@ -182,7 +189,7 @@ async function runWizard({ cwd, env, file, options, input, output }) {
     }
 
     wizard.maxTurns = Number.parseInt(await ask(rl, 'Max turns per issue', pick(options.maxTurns, env.SDD_BUGFIX_MAX_TURNS, file.maxTurns, 10)), 10);
-    wizard.timeout = await ask(rl, 'Per-issue timeout', pick(options.timeout, env.SDD_BUGFIX_TIMEOUT, file.timeout, '30m'));
+    wizard.timeout = await ask(rl, 'Per-issue timeout', pick(options.timeout, env.SDD_BUGFIX_TIMEOUT, file.timeout, '2h'));
     wizard.agent = pick(options.agent, env.SDD_BUGFIX_AGENT, file.agent);
 
     return wizard;
@@ -205,6 +212,13 @@ export async function resolveBugfixConfig({
   const fileGitlab = file.gitlab || {};
   const fileJira = file.jira || {};
   const optionLabels = Array.isArray(options.labels) ? options.labels : [];
+  let inferred = null;
+
+  try {
+    inferred = createGit({ cwd }).inferRepository();
+  } catch {
+    inferred = null;
+  }
 
   const needsWizard = interactive
     && !options.noInteractive
@@ -213,14 +227,14 @@ export async function resolveBugfixConfig({
     && !file.source;
 
   const wizard = needsWizard
-    ? await runWizard({ cwd, env, file, options, input, output })
+    ? await runWizard({ cwd, env, file, options, input, output, inferred })
     : null;
 
   if (wizard && !options.noSave) {
     saveConfigFile(wizard, cwd);
   }
 
-  const source = pick(options.source, env.SDD_BUGFIX_SOURCE, file.source, wizard?.source);
+  const source = pick(options.source, env.SDD_BUGFIX_SOURCE, file.source, wizard?.source, inferred?.source);
 
   if (!source) {
     throw new PreflightError('No bug source configured. Run "sdd fix-bugs" interactively, pass --source <github|jira|gitlab>, or set SDD_BUGFIX_SOURCE.');
@@ -233,6 +247,13 @@ export async function resolveBugfixConfig({
   const labels = optionLabels.length > 0
     ? optionLabels
     : splitLabels(pick(env.SDD_BUGFIX_LABEL, file.label, file.labels, fileGithub.label, fileGitlab.label));
+  const configuredGithubRepo = pick(options.repo, env.SDD_BUGFIX_REPO, fileGithub.repo, file.repo, wizard?.github?.repo);
+  const configuredGitlabProject = pick(options.project, env.SDD_BUGFIX_PROJECT, fileGitlab.project, file.project, wizard?.gitlab?.project);
+  const inferredTarget = inferred?.target && (!inferred.source || inferred.source === source)
+    ? inferred.target
+    : null;
+  const githubRepo = configuredGithubRepo || (source === 'github' ? inferredTarget : null);
+  const gitlabProject = configuredGitlabProject || (source === 'gitlab' ? inferredTarget : null);
 
   const config = {
     source,
@@ -257,14 +278,14 @@ export async function resolveBugfixConfig({
     noSave: Boolean(options.noSave),
     github: {
       baseUrl: pick(options.githubBaseUrl, env.SDD_BUGFIX_GITHUB_BASE_URL, fileGithub.baseUrl, wizard?.github?.baseUrl, DEFAULT_CONFIG.github.baseUrl),
-      repo: pick(options.repo, env.SDD_BUGFIX_REPO, fileGithub.repo, file.repo, wizard?.github?.repo),
+      repo: githubRepo,
       tokenEnv: pick(env.SDD_BUGFIX_GITHUB_TOKEN_ENV, fileGithub.tokenEnv, wizard?.github?.tokenEnv, DEFAULT_CONFIG.github.tokenEnv),
       label: pick(optionLabels.length ? options.labels.join(',') : null, env.SDD_BUGFIX_LABEL, fileGithub.label, wizard?.github?.label),
       state: pick(options.state, env.SDD_BUGFIX_STATE, fileGithub.state, wizard?.github?.state)
     },
     gitlab: {
       baseUrl: pick(env.SDD_BUGFIX_GITLAB_BASE_URL, fileGitlab.baseUrl, wizard?.gitlab?.baseUrl, DEFAULT_CONFIG.gitlab.baseUrl),
-      project: pick(options.project, env.SDD_BUGFIX_PROJECT, fileGitlab.project, file.project, wizard?.gitlab?.project),
+      project: gitlabProject,
       tokenEnv: pick(env.SDD_BUGFIX_GITLAB_TOKEN_ENV, fileGitlab.tokenEnv, wizard?.gitlab?.tokenEnv, DEFAULT_CONFIG.gitlab.tokenEnv),
       label: pick(optionLabels.length ? options.labels.join(',') : null, env.SDD_BUGFIX_LABEL, fileGitlab.label, wizard?.gitlab?.label),
       state: pick(options.state, env.SDD_BUGFIX_STATE, fileGitlab.state, wizard?.gitlab?.state)
@@ -308,6 +329,7 @@ export function configForPersistence(config) {
     maxTurns: config.maxTurns,
     timeout: config.timeout,
     output: config.output,
+    limit: config.limit,
     github: config.github,
     gitlab: config.gitlab,
     jira: config.jira

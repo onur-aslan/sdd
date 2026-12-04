@@ -45,7 +45,47 @@ export function createGithubSource({ config, token, fetchImpl = globalThis.fetch
     'User-Agent': 'sdd-fix-bugs'
   };
 
-  const request = (url) => requestJson(url, { fetchImpl, headers, sleep, now });
+  const request = (url, options = {}) => requestJson(url, {
+    fetchImpl,
+    sleep,
+    now,
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  async function fetchLabels() {
+    const labels = new Set();
+    let page = 1;
+
+    while (true) {
+      const url = buildUrl(apiBase, `/repos/${config.repo}/labels`, { per_page: 100, page });
+      const payload = await request(url);
+
+      if (!Array.isArray(payload) || payload.length === 0) {
+        break;
+      }
+
+      for (const entry of payload) {
+        const name = typeof entry === 'string' ? entry : entry?.name;
+
+        if (name) {
+          labels.add(name);
+        }
+      }
+
+      if (payload.length < 100) {
+        break;
+      }
+
+      page += 1;
+    }
+
+    return [...labels].sort((left, right) => left.localeCompare(right));
+  }
 
   async function fetchComments(number) {
     const comments = [];
@@ -91,12 +131,27 @@ export function createGithubSource({ config, token, fetchImpl = globalThis.fetch
         .map((entry) => normalizeGithubIssue(entry, { baseUrl: config.baseUrl }));
     },
 
+    async listFilterOptions() {
+      return {
+        labels: await fetchLabels(),
+        states: ['open', 'closed', 'all']
+      };
+    },
+
     async getIssue(id) {
       const url = buildUrl(apiBase, `/repos/${config.repo}/issues/${encodeURIComponent(id)}`);
       const raw = await request(url);
       const comments = await fetchComments(id);
 
       return normalizeGithubIssue(raw, { comments, baseUrl: config.baseUrl });
+    },
+
+    async closeIssue(id) {
+      const url = buildUrl(apiBase, `/repos/${config.repo}/issues/${encodeURIComponent(id)}`);
+      await request(url, {
+        method: 'PATCH',
+        body: JSON.stringify({ state: 'closed', state_reason: 'completed' })
+      });
     }
   };
 }

@@ -25,6 +25,7 @@ const BOOLEAN_FLAGS = {
   'no-interactive': 'noInteractive',
   'no-save': 'noSave',
   ui: 'ui',
+  daemon: 'daemon',
   'no-open': 'noOpen',
   help: 'help'
 };
@@ -39,9 +40,9 @@ Usage:
   sdd fix-bugs [options]
 
 Source options:
-  --source <github|jira|gitlab>
-  --repo <owner/repo>            GitHub repository
-  --project <id>                 GitLab project (group/project or numeric id)
+  --source <github|jira|gitlab>  Default: saved config or the origin remote host
+  --repo <owner/repo>            GitHub repository (default: origin remote)
+  --project <id>                 GitLab project (default: origin remote)
   --label <label>                Filter by label (repeatable or comma-separated)
   --state <state>                Filter by state (GitHub/GitLab)
   --jql <jql>                    Jira JQL query
@@ -53,8 +54,8 @@ Run options:
   --branch <name>                Override the generated branch name
   --agent <claude|codex|opencode>
   --max-turns <n>                Attempts passed to the bug-fix skill (default: 10)
-  --timeout <30m|90s|2h>         Per-issue agent timeout (default: 30m)
-  --push                         Push the batch branch when the run ends
+  --timeout <30m|90s|2h>         Per-issue agent timeout (default: 2h)
+  --push                         Push the batch branch and close fixed issues
   --fail-fast                    Stop after the first issue that is not fixed
   --resume <run-dir>             Continue a previous run directory
   --dry-run                      Show the selection, branch, and prompt paths only
@@ -63,6 +64,7 @@ Run options:
   --no-save                      Do not write .sdd/bugfix.json
   --output <text|json>           Human summary or NDJSON results
   --ui                           Open the local settings and run interface
+  --daemon                       Run the saved schedule in the background
   --port <n>                     UI port (default: random free port)
   --no-open                      Do not open the UI in a browser
   --help                         Show this help
@@ -203,6 +205,10 @@ export function parseFixBugsArgs(argv = []) {
 
   if (options.source !== undefined && !['github', 'jira', 'gitlab'].includes(options.source)) {
     throw new Error('--source must be "github", "jira", or "gitlab".');
+  }
+
+  if (options.daemon && options.ui) {
+    throw new Error('--daemon and --ui cannot be used together.');
   }
 
   return options;

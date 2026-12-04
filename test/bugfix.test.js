@@ -45,7 +45,7 @@ import {
   runAgentProcess,
   selectAgent
 } from '../cli/bugfix/agents.js';
-import { createGit, nextBranchName, resolveBranchName, uniqueName } from '../cli/bugfix/git.js';
+import { createGit, nextBranchName, parseRemoteUrl, resolveBranchName, uniqueName } from '../cli/bugfix/git.js';
 import { buildIssuePrompt, MAX_PROMPT_CHARS } from '../cli/bugfix/prompt.js';
 import { runFixBugs, formatRunStamp } from '../cli/bugfix/runner.js';
 
@@ -298,6 +298,8 @@ test('configuration priority is CLI > environment > file', async () => {
   });
   assert.equal(fromFile.github.repo, 'file/repo');
   assert.equal(fromFile.base, 'file-base');
+  assert.equal(fromFile.timeout, '2h');
+  assert.equal(parseDuration(fromFile.timeout), 7_200_000);
 
   const fromEnv = await resolveBugfixConfig({
     options: parseFixBugsArgs(['--source', 'github']),
@@ -500,6 +502,14 @@ test('GitLab source encodes the project and filters system notes', async () => {
   assert.match(calls[0].url, /\/api\/v4\/projects\/group%2Fproject\/issues/);
   assert.equal(calls[0].headers['PRIVATE-TOKEN'], 'gl-secret');
 
+  await source.listIssues({ labels: ['sdd-bug'], state: 'opened' });
+  const scheduledUrl = new URL(calls[1].url);
+  assert.equal(scheduledUrl.searchParams.get('labels'), 'sdd-bug');
+  assert.equal(scheduledUrl.searchParams.get('state'), 'opened');
+
+  await source.listIssues({ state: 'all' });
+  assert.equal(new URL(calls[2].url).searchParams.get('state'), null);
+
   const full = await source.getIssue('7');
   assert.deepEqual(full.comments, [{ author: 'Alice', body: 'Reproduced.', createdAt: '2026-01-01T10:00:00Z' }]);
   assert.equal(normalizeGitlabIssue({ iid: 1, title: 't', description: 'b' }).labels.length, 0);
@@ -581,6 +591,167 @@ test('Jira source converts ADF and supports basic/bearer auth with api v2/v3', a
 
   assert.deepEqual(await bearer.listIssues(), []);
   assert.equal(normalizeJiraIssue({ key: 'X-1', fields: { summary: 's', description: 'd' } }, { baseUrl: 'https://j' }).source, 'jira');
+});
+
+test('Jira combines required labels with an existing JQL', async () => {
+  const calls = [];
+  const source = createJiraSource({
+    config: {
+      baseUrl: 'https://jira.example.com',
+      auth: 'bearer',
+      apiVersion: '3',
+      jql: 'project = APP ORDER BY created DESC'
+    },
+    token: 'pat-secret',
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return response(200, { issues: [] });
+    }
+  });
+
+  await source.listIssues({ labels: ['sdd-bug'], state: 'open' });
+
+  const jql = new URL(calls[0]).searchParams.get('jql');
+  assert.equal(
+    jql,
+    'project = APP AND labels = "sdd-bug" AND status = "open" ORDER BY created DESC'
+  );
+});
+
+test('provider sources close fixed issues', async () => {
+  const githubCalls = [];
+  const github = createGithubSource({
+    config: { repo: 'acme/app', baseUrl: 'https://github.com' },
+    token: 'secret-token',
+    fetchImpl: async (url, init) => {
+      githubCalls.push({ url, init });
+      return response(200, {});
+    }
+  });
+
+  await github.closeIssue('142');
+  assert.equal(githubCalls[0].init.method, 'PATCH');
+  assert.match(githubCalls[0].url, /\/repos\/acme\/app\/issues\/142$/);
+  assert.deepEqual(JSON.parse(githubCalls[0].init.body), {
+    state: 'closed',
+    state_reason: 'completed'
+  });
+
+  const gitlabCalls = [];
+  const gitlab = createGitlabSource({
+    config: { project: 'group/project', baseUrl: 'https://gitlab.example.com' },
+    token: 'gl-secret',
+    fetchImpl: async (url, init) => {
+      gitlabCalls.push({ url, init });
+      return response(200, {});
+    }
+  });
+
+  await gitlab.closeIssue('7');
+  assert.equal(gitlabCalls[0].init.method, 'PUT');
+  assert.match(gitlabCalls[0].url, /\/projects\/group%2Fproject\/issues\/7$/);
+  assert.deepEqual(JSON.parse(gitlabCalls[0].init.body), { state_event: 'close' });
+
+  const jiraCalls = [];
+  const jira = createJiraSource({
+    config: {
+      baseUrl: 'https://jira.example.com',
+      email: 'dev@example.com',
+      auth: 'basic',
+      apiVersion: '3'
+    },
+    token: 'jira-secret',
+    fetchImpl: async (url, init) => {
+      jiraCalls.push({ url, init });
+
+      if (init?.method === 'POST') {
+        return response(204, '');
+      }
+
+      return response(200, {
+        transitions: [
+          { id: '11', name: 'Start', to: { name: 'In Progress', statusCategory: { key: 'indeterminate' } } },
+          {
+            id: '31',
+            name: 'Done',
+            to: { name: 'Done', statusCategory: { key: 'done' } },
+            fields: { resolution: { allowedValues: [{ name: 'Done' }] } }
+          }
+        ]
+      });
+    }
+  });
+
+  await jira.closeIssue('APP-12');
+  assert.match(jiraCalls[0].url, /\/rest\/api\/3\/issue\/APP-12\/transitions/);
+  assert.equal(jiraCalls[0].init.method, 'GET');
+  assert.equal(jiraCalls[1].init.method, 'POST');
+  assert.deepEqual(JSON.parse(jiraCalls[1].init.body), {
+    transition: { id: '31' },
+    fields: { resolution: { name: 'Done' } }
+  });
+});
+
+test('provider sources expose sorted labels and provider-specific states', async () => {
+  const githubCalls = [];
+  const github = createGithubSource({
+    config: { repo: 'acme/app', baseUrl: 'https://github.com' },
+    token: 'secret-token',
+    fetchImpl: async (url, init) => {
+      githubCalls.push({ url, init });
+      return response(200, [{ name: 'ui' }, { name: 'bug' }, { name: 'bug' }]);
+    }
+  });
+  assert.deepEqual(await github.listFilterOptions(), {
+    labels: ['bug', 'ui'],
+    states: ['open', 'closed', 'all']
+  });
+  assert.match(githubCalls[0].url, /\/repos\/acme\/app\/labels\?per_page=100&page=1/);
+
+  const gitlabCalls = [];
+  const gitlab = createGitlabSource({
+    config: { project: 'group/app', baseUrl: 'https://gitlab.example.com' },
+    token: 'gl-secret',
+    fetchImpl: async (url, init) => {
+      gitlabCalls.push({ url, init });
+      return response(200, [{ name: 'ui' }, { name: 'bug' }]);
+    }
+  });
+  assert.deepEqual(await gitlab.listFilterOptions(), {
+    labels: ['bug', 'ui'],
+    states: ['opened', 'closed', 'all']
+  });
+  assert.match(gitlabCalls[0].url, /\/projects\/group%2Fapp\/labels\?per_page=100&page=1/);
+
+  const jiraCalls = [];
+  const jira = createJiraSource({
+    config: {
+      baseUrl: 'https://jira.example.com',
+      email: 'dev@example.com',
+      auth: 'basic',
+      apiVersion: '2'
+    },
+    token: 'jira-secret',
+    fetchImpl: async (url, init) => {
+      jiraCalls.push({ url, init });
+
+      if (url.includes('/label?')) {
+        return response(200, { values: ['ui', 'bug'], isLast: true, total: 2 });
+      }
+
+      if (url.endsWith('/status')) {
+        return response(200, [{ name: 'In Progress' }, { name: 'To Do' }]);
+      }
+
+      return response(404, {});
+    }
+  });
+  assert.deepEqual(await jira.listFilterOptions(), {
+    labels: ['bug', 'ui'],
+    states: ['In Progress', 'To Do']
+  });
+  assert.ok(jiraCalls.some((call) => /\/rest\/api\/2\/label\?startAt=0&maxResults=100/.test(call.url)));
+  assert.ok(jiraCalls.some((call) => call.url.endsWith('/rest/api/2/status')));
 });
 
 test('agent JSON extraction prefers bug-fix and invalid output becomes blocked', () => {
@@ -675,6 +846,67 @@ test('branch names include collision suffixes and --branch overrides exactly', (
   assert.equal(resolveBranchName({ requested: 'custom/branch', date, exists: () => true }), 'custom/branch');
   assert.equal(uniqueName('x', (name) => name === 'x' || name === 'x-2'), 'x-3');
   assert.equal(formatRunStamp(date), '20261128-1430');
+});
+
+test('remote URLs infer GitHub and GitLab targets', () => {
+  const githubHttps = parseRemoteUrl('https://github.com/acme/app.git');
+  assert.equal(githubHttps.host, 'github.com');
+  assert.equal(githubHttps.source, 'github');
+  assert.equal(githubHttps.target, 'acme/app');
+
+  const githubSsh = parseRemoteUrl('git@github.com:acme/app.git');
+  assert.equal(githubSsh.source, 'github');
+  assert.equal(githubSsh.target, 'acme/app');
+
+  const gitlab = parseRemoteUrl('ssh://git@gitlab.com/group/sub/project.git');
+  assert.equal(gitlab.source, 'gitlab');
+  assert.equal(gitlab.target, 'group/sub/project');
+
+  const selfHosted = parseRemoteUrl('git@gitlab.example.com:team/app.git');
+  assert.equal(selfHosted.source, 'gitlab');
+  assert.equal(selfHosted.target, 'team/app');
+
+  const unknown = parseRemoteUrl('https://example.com/team/app.git');
+  assert.equal(unknown.source, null);
+  assert.equal(unknown.target, 'team/app');
+
+  assert.equal(parseRemoteUrl('not-a-remote'), null);
+  assert.equal(parseRemoteUrl('https://github.com/acme'), null);
+});
+
+test('git client and config resolve repository from origin', async () => {
+  const cwd = tempDir();
+  assert.equal(spawnSync('git', ['init'], { cwd, encoding: 'utf8' }).status, 0);
+  assert.equal(
+    spawnSync('git', ['remote', 'add', 'origin', 'https://github.com/acme/app.git'], { cwd, encoding: 'utf8' }).status,
+    0
+  );
+
+  assert.equal(createGit({ cwd }).inferRepository().target, 'acme/app');
+  const inferred = await resolveBugfixConfig({
+    options: { noInteractive: true },
+    env: {},
+    cwd,
+    interactive: false
+  });
+  assert.equal(inferred.source, 'github');
+  assert.equal(inferred.github.repo, 'acme/app');
+
+  const gitlabCwd = tempDir();
+  assert.equal(spawnSync('git', ['init'], { cwd: gitlabCwd, encoding: 'utf8' }).status, 0);
+  assert.equal(
+    spawnSync('git', ['remote', 'add', 'origin', 'git@gitlab.com:group/sub/project.git'], { cwd: gitlabCwd, encoding: 'utf8' }).status,
+    0
+  );
+
+  const gitlab = await resolveBugfixConfig({
+    options: { source: 'gitlab', noInteractive: true },
+    env: {},
+    cwd: gitlabCwd,
+    interactive: false
+  });
+  assert.equal(gitlab.source, 'gitlab');
+  assert.equal(gitlab.gitlab.project, 'group/sub/project');
 });
 
 test('dirty-tree checks ignore .sdd config and run artifacts', () => {
@@ -923,6 +1155,8 @@ test('agent timeout becomes a blocked result and the batch continues', async () 
 
   assert.equal(result.exitCode, 1);
   assert.match(result.output, /Özet: 2 blocked/);
+  assert.ok(result.warnings.some((warning) => /#1: agent timed out/.test(warning)));
+  assert.ok(result.warnings.some((warning) => /#2: agent timed out/.test(warning)));
 
   const runDir = path.join(cwd, '.sdd', 'bugfix-runs', fs.readdirSync(path.join(cwd, '.sdd', 'bugfix-runs'))[0]);
   const blocked = JSON.parse(fs.readFileSync(path.join(runDir, '1.json'), 'utf8'));
@@ -1218,6 +1452,38 @@ test('agent process timeout kills the child and reports timedOut', async () => {
   assert.ok(calls[0].args.join(' ').includes('/d /s /c'));
 });
 
+test('agent process streams output through onOutput', async () => {
+  const child = new EventEmitter();
+  child.pid = 4243;
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.stdin = { end() {} };
+
+  const spawnImpl = () => {
+    setTimeout(() => {
+      child.stdout.emit('data', Buffer.from('first line\n'));
+      child.stderr.emit('data', Buffer.from('progress log\n'));
+      child.emit('close', 0);
+    }, 5);
+
+    return child;
+  };
+
+  const chunks = [];
+  const outcome = await runAgentProcess({
+    agent: 'claude',
+    prompt: 'fix it',
+    timeoutMs: 1_000,
+    spawnImpl,
+    platform: 'win32',
+    onOutput: (text, stream) => chunks.push({ text, stream })
+  });
+
+  assert.equal(outcome.code, 0);
+  assert.ok(chunks.some((chunk) => chunk.stream === 'stdout' && chunk.text.includes('first line')));
+  assert.ok(chunks.some((chunk) => chunk.stream === 'stderr' && chunk.text.includes('progress log')));
+});
+
 test('--push pushes the batch branch at the end', async () => {
   const cwd = tempDir();
   const git = fakeGit();
@@ -1230,4 +1496,101 @@ test('--push pushes the batch branch at the end', async () => {
 
   assert.equal(result.exitCode, 0);
   assert.ok(git.calls.some((call) => call[0] === 'push'));
+});
+
+test('--push closes fixed issues after a successful push', async () => {
+  const cwd = tempDir();
+  const closed = [];
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1,2', '--push']),
+    cwd,
+    source: {
+      getIssue: async (id) => issue(id),
+      closeIssue: async (id) => closed.push(String(id))
+    },
+    agent: async ({ args }) => {
+      const promptPath = promptPathFromArgs(args);
+      const id = path.basename(promptPath, '.prompt.md');
+      const status = id === '1' ? 'fixed' : 'blocked';
+
+      return {
+        stdout: JSON.stringify(fixedResult({
+          status,
+          commit: status === 'fixed'
+            ? fixedResult().commit
+            : { created: false, hash: null, branch: null, message: null, files: [] }
+        })),
+        stderr: '',
+        code: 0,
+        timedOut: false
+      };
+    }
+  });
+
+  assert.equal(result.exitCode, 1);
+  assert.deepEqual(closed, ['1']);
+  assert.match(result.output, /Closed: #1/);
+});
+
+test('fixed issues are not closed when the push fails', async () => {
+  const cwd = tempDir();
+  const closed = [];
+  const git = fakeGit();
+  git.push = () => {
+    throw new Error('push denied');
+  };
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1', '--push']),
+    cwd,
+    git,
+    source: {
+      getIssue: async (id) => issue(id),
+      closeIssue: async (id) => closed.push(String(id))
+    }
+  });
+
+  assert.equal(result.exitCode, 1);
+  assert.deepEqual(closed, []);
+  assert.match(result.output, /Push failed: push denied/);
+  assert.match(result.output, /not closed because the push failed/);
+  assert.ok(result.warnings.some((warning) => /Push failed: push denied/.test(warning)));
+});
+
+test('close failures become warnings without failing the batch', async () => {
+  const cwd = tempDir();
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1', '--push']),
+    cwd,
+    source: {
+      getIssue: async (id) => issue(id),
+      closeIssue: async () => {
+        throw new Error('transition denied');
+      }
+    }
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.ok(result.warnings.some((warning) => /Could not close #1: transition denied/.test(warning)));
+});
+
+test('fixed issues are not closed without --push', async () => {
+  const cwd = tempDir();
+  const closed = [];
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1']),
+    cwd,
+    source: {
+      getIssue: async (id) => issue(id),
+      closeIssue: async (id) => closed.push(String(id))
+    }
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.deepEqual(closed, []);
+  assert.match(result.output, /not closed because the branch was not pushed/);
+  assert.ok(result.warnings.some((warning) => /not closed because the branch was not pushed/.test(warning)));
 });

@@ -26,7 +26,7 @@
 
 **SP-8 — `--max-turns` değeri `bug-fix` skill'ine olduğu gibi iletilir; varsayılan `10`'dur.**
 
-**SP-9 — Her issue için `--timeout` uygulanır; varsayılan `30m`'dir. Süre aşılırsa süreç sonlandırılır ve sonuç `blocked` olarak raporlanır.**
+**SP-9 — Her issue için `--timeout` uygulanır; varsayılan `2h`'dir. Süre aşılırsa süreç sonlandırılır ve sonuç `blocked` olarak raporlanır.**
 
 ### Kaynak Entegrasyonları
 
@@ -78,7 +78,7 @@
 
 **SP-30 — Commit'ler `bug-fix` skill'i tarafından `fix: <özet>` mesajıyla ve yalnızca `status: fixed` durumunda atılır.**
 
-**SP-31 — Varsayılan olarak push yapılmaz; `--push` verilirse batch sonunda `git push -u origin <branch>` çalıştırılır.**
+**SP-31 — Varsayılan olarak push yapılmaz; `--push` verilirse batch sonunda `git push -u origin <branch>` çalıştırılır ve push başarılıysa `fixed` sonuçlu issue'lar sağlayıcıda kapatılır. Push başarısızsa veya kapalıysa issue kapatılmaz.**
 
 **SP-32 — PR/MR açma v1 kapsamı dışındadır.**
 
@@ -119,6 +119,14 @@
 **SP-46 — `--dry-run` ve `--no-interactive` bayrakları CI kullanımı için desteklenir.**
 
 **SP-47 — Cursor adapter'ı ve otomatik PR/MR açma v2 takip işleridir.**
+
+### Zamanlanmış Çalıştırmalar
+
+**SP-48 — UI'dan oluşturulan zamanlanmış çalıştırmalar (tek seferlik veya günlük) yalnızca `sdd-bug` etiketli issue'ları işler; açık ID seçimi ve diğer etiket filtreleri yok sayılır. Jira'da `sdd-bug` koşulu mevcut JQL'e `AND` ile eklenir.**
+
+**SP-49 — Zamanlanmış çalıştırmalar batch branch'ini her zaman push eder ve `fixed` sonuçlu issue'ları kapatır. Kapatma hatası batch'i başarısız yapmaz; uyarı olarak raporlanır.**
+
+**SP-50 — Base branch UI'da uzak branch önerileriyle seçilebilir; her çalıştırma `origin/<base>` üzerinden yeni bir `sdd/bugfix-<YYYYMMDD-HHmm>` branch'i açar.**
 
 ## User Stories
 
