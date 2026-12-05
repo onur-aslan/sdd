@@ -25,6 +25,12 @@ If, at any point, you determine that the approved plan must change for any reaso
 
 Never perform work outside the last explicitly approved plan.
 
+## Verification
+
+- Verify against the approved plan and acceptance criteria using appropriate tools, such as Playwright MCP, Python, curl, CLI, tests, logs, and build tools.
+- Fix and re-verify within the approved plan; otherwise, request re-approval.
+- Never claim unverified success.
+
 ## Goal
 
 Maintain a shared understanding with the user throughout the entire session. Every implementation must be based on an explicitly approved plan, and every plan change requires a new approval before proceeding.

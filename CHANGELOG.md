@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [5.0.0] - 2026-12-05
+
+### Added
+- `sdd fix-bugs`: a multi-source bug-fix orchestrator for GitHub, GitLab, and Jira. It selects issues interactively or with `--label`/`--jql`/`--issues`/`--limit`, creates one `sdd/bugfix-<YYYYMMDD-HHmm>` branch from a fetched base, runs the `bug-fix` skill once per issue, and writes prompts, per-issue JSON results, and `summary.json` under `.sdd/bugfix-runs/`. Supports `--resume`, `--dry-run`, `--fail-fast`, `--stash`, `--push`, `--output json` (NDJSON), agent auto-detection through `sdd.json`, and `claude`/`codex`/`opencode` adapters with managed rate limits and per-issue timeouts. GitHub and GitLab use the authenticated `gh`/`glab` CLI session when available, with `GITHUB_TOKEN`/`GITLAB_TOKEN` as a CI fallback; Jira uses environment variables. The saved config stores token environment variable names, never token values.
+- `sdd fix-bugs --ui`: a local web interface with no build step on `127.0.0.1` and a compact source → issue multiselect → preview/run flow. In a GitHub or GitLab checkout it detects the repository/project from the `origin` remote and auto-loads issues when auth is ready. The main screen lets you filter and select issues and keeps auth, filters, branch, agent, and safety options under collapsed **Advanced settings**. It saves `.sdd/bugfix.json`, previews a dry run, starts a real run with live logs, and stops an active run. The UI shows `gh`/`glab` CLI authentication state, treats missing token variables as optional when the CLI is authenticated, never accepts token values (only environment variable names), and uses a one-time session token in the URL. `--no-open`/`--port` control browser opening and the port.
+- Scheduled runs in `sdd fix-bugs --ui`: create a one-time or daily run that processes issues labeled `sdd-bug`, always pushes the batch branch, and closes issues whose fix was verified. Each scheduled run starts a new batch branch from the selected base branch, and the interface can cancel the schedule or open the last scheduled log. The UI process must stay running for schedules to fire.
+- Live run monitoring in `sdd fix-bugs --ui`: a heartbeat indicator, streaming logs for scheduled runs, a warnings summary, auto-scroll with a jump-to-latest control, a confirmation before stopping an active run, and a completion notification.
+- `afk` skill in `vibecoding`: execute a task end-to-end without questions, approvals, or progress updates, then return a single final report; irreversible actions are prepared but left for confirmation.
+
+### Removed
+- `enhancement` skill from `sdd`, along with the `enhancement` workflow type from `sdd workflow`; the remaining workflow types are `feature` and `bug-fix`.
+- `design-decisions`, `apply-design`, and `ui-prompt` skills from `sdd`, retiring the locked UI/UX design workflow.
+- `feature-e2e-verifier` skill from `sdd`; per-story E2E verification remains built into `sdd-developer` and `feature-tdd`.
+- `glossary-builder`, `using-glossary`, `buy-before-build`, and `grounded-mode` skills from `vibecoding`.
+- References to the removed skills from the plugin, marketplace, and README descriptions.
+
+### Changed
+- `bug-fix` supports two result modes: prose by default, or `--output json`, which commits the verified fix and returns a single JSON object defined in `references/json-output.md` (`status`, `bug`, `reproduction`, `fix`, `verification`, `commit`, `unresolved_issues`, `limitations`).
+- Legacy pre-4.0.0 upgrades and full uninstalls now also prune the skills retired in this release.
+- Redesigned the `sdd fix-bugs --ui` interface on an OLED dark design system: IBM Plex Sans for UI text, JetBrains Mono for logs and metrics, a green primary action color, inline SVG icons, visible focus rings, reduced-motion support, and contrast-checked text. Markup ids and client-side behavior are unchanged, and the page falls back to system fonts offline.
+- Allowed Google Fonts in the UI Content Security Policy (`style-src` and `font-src`) for the new typography.
+- Bumped the package, `plugin.json`, and marketplace metadata to `5.0.0`.
+
 ## [4.3.0] - 2026-11-26
 
 ### Added

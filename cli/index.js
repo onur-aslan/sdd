@@ -8,6 +8,7 @@ import { uninstallSkills } from './uninstall.js';
 import { askInteractiveInstall } from './prompts.js';
 import { askWorkflowSelection, writeWorkflow } from './workflows.js';
 import { resolveTargetPath, targets } from './targets.js';
+import { formatFixBugsHelp, runFixBugs } from './bugfix/index.js';
 
 const packageJsonPath = fileURLToPath(new URL('../package.json', import.meta.url));
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
@@ -16,7 +17,7 @@ function formatHelp() {
   const targetIds = Object.keys(targets).join('|');
   const pluginIds = Object.keys(getSkillGroups()).join(', ');
 
-  return `SDD - Spec Driven Development\n\nUsage:\n  sdd <command>\n\nCommands:\n  install     Install SDD skills\n  uninstall   Remove SDD skills and the Playwright MCP server\n  workflow    Generate docs/workflow.md for a task type\n  list        Show installed SDD skills\n  update      Update SDD installation\n  doctor      Diagnose SDD installation\n\nInstall options (for "sdd install"):\n  --target <${targetIds}>\n  --user              Install to the user directory instead of the current project\n  --all               Install every plugin (${pluginIds})\n  --non-interactive   Skip the interactive prompts\n\nUninstall options (for "sdd uninstall"):\n  --target <${targetIds}>   Limit the cleanup to one target\n  --user                   Limit the cleanup to the user directory\n  --keep-mcp               Keep the Playwright MCP server registered\n  --dry-run                Report what would be removed without changing anything\n\nWorkflow options (for "sdd workflow"):\n  --type <feature|bug-fix|enhancement>\n\nOptions:\n  --help\n  --version`;
+  return `SDD - Spec Driven Development\n\nUsage:\n  sdd <command>\n\nCommands:\n  install     Install SDD skills\n  uninstall   Remove SDD skills and the Playwright MCP server\n  workflow    Generate docs/workflow.md for a task type\n  list        Show installed SDD skills\n  update      Update SDD installation\n  doctor      Diagnose SDD installation\n  fix-bugs    Fix selected GitHub, GitLab, or Jira bugs in one batch branch\n\nInstall options (for "sdd install"):\n  --target <${targetIds}>\n  --user              Install to the user directory instead of the current project\n  --all               Install every plugin (${pluginIds})\n  --non-interactive   Skip the interactive prompts\n\nUninstall options (for "sdd uninstall"):\n  --target <${targetIds}>   Limit the cleanup to one target\n  --user                   Limit the cleanup to the user directory\n  --keep-mcp               Keep the Playwright MCP server registered\n  --dry-run                Report what would be removed without changing anything\n\nWorkflow options (for "sdd workflow"):\n  --type <feature|bug-fix>\n\nFix-bugs options (for "sdd fix-bugs"):\n  --source <github|gitlab|jira>\n  --repo <owner/repo> | --project <group/project>\n  --label <label>      Repeatable or comma-separated\n  --state <state> | --jql <jql> | --issues <ids> | --limit <n>\n  --base <branch> | --branch <name>\n  --agent <claude|codex|opencode> | --max-turns <n> | --timeout <duration>\n  --push | --stash | --resume <run-dir> | --fail-fast\n  --no-interactive | --no-save | --output <text|json>\n  --ui | --port <n> | --no-open\n\nOptions:\n  --help\n  --version`;
 }
 
 function readFlagValue(args, flag) {
@@ -91,6 +92,21 @@ function formatUninstallResult(result) {
 }
 
 export async function run(argv = process.argv.slice(2)) {
+  if (argv[0] === 'fix-bugs') {
+    if (argv.slice(1).includes('--help') || argv.slice(1).includes('-h')) {
+      return formatFixBugsHelp();
+    }
+
+    return runFixBugs({
+      argv: argv.slice(1),
+      cwd: process.cwd(),
+      env: process.env,
+      stdin: process.stdin,
+      stdout: process.stdout,
+      stderr: process.stderr
+    });
+  }
+
   if (argv.includes('--help') || argv.includes('-h')) {
     return formatHelp();
   }

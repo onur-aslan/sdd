@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0F172A">
+  <title>SDD fix-bugs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231B2336'/%3E%3Cpath d='M10 21l6-8 6 8' stroke='%2322C55E' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#1B2336" stroke="#475569" stroke-width="1.5"/>
+        <path d="M10 21l6-8 6 8" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <p class="eyebrow">Spec Driven Development</p>
+        <h1>fix-bugs <span>batch runner</span></h1>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill" id="repo-pill">checking repository…</span>
+      <span class="pill" id="branch-pill">branch —</span>
+      <span class="pill" id="auth-pill">checking auth…</span>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="card main-card">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Batch bug fix</p>
+          <h2>Select issues, then run</h2>
+        </div>
+        <span id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Loading settings…</span>
+      </div>
+
+      <div class="source-tabs" id="source-tabs" role="tablist" aria-label="Bug source">
+        <button type="button" class="source-tab" data-source="github" role="tab">GitHub</button>
+        <button type="button" class="source-tab" data-source="gitlab" role="tab">GitLab</button>
+        <button type="button" class="source-tab" data-source="jira" role="tab">Jira</button>
+      </div>
+      <select id="source" name="source" class="sr-only" tabindex="-1" aria-hidden="true">
+        <option value="github">GitHub</option>
+        <option value="gitlab">GitLab</option>
+        <option value="jira">Jira</option>
+      </select>
+
+      <div class="target-row">
+        <label class="target-field">
+          <span id="target-label">Repository</span>
+          <input id="target" name="target" placeholder="owner/repo" spellcheck="false">
+        </label>
+        <button type="button" id="load-issues" class="button secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Load issues</button>
+      </div>
+      <p class="helper" id="target-help">The repository is loaded with gh or a fallback token.</p>
+
+      <input id="github-repo" name="github-repo" type="hidden">
+      <input id="gitlab-project" name="gitlab-project" type="hidden">
+      <input id="jira-base-url" name="jira-base-url" type="hidden">
+
+      <div class="picker">
+        <div class="picker-toolbar">
+          <input id="issue-search" name="issue-search" placeholder="Filter loaded issues…" aria-label="Filter loaded issues" spellcheck="false">
+          <span id="issue-count" class="count">No issues loaded</span>
+          <div class="picker-actions">
+            <button type="button" id="select-all" class="link">Select all</button>
+            <button type="button" id="clear-selection" class="link">Clear</button>
+          </div>
+        </div>
+        <div id="issue-list" class="issue-list" aria-live="polite">
+          <div class="empty">Load issues to start.</div>
+        </div>
+      </div>
+
+      <div class="run-bar">
+        <span id="selected-summary" class="selected-summary">No issues selected</span>
+        <div class="run-actions">
+          <button type="button" id="dry-run" class="button secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>Preview</button>
+          <button type="button" id="run" class="button primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Run selected</button>
+          <button type="button" id="stop" class="button danger" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>Stop</button>
+        </div>
+      </div>
+
+      <div class="schedule-bar">
+        <div class="schedule-controls">
+          <label class="schedule-field">
+            <span>Schedule run</span>
+            <input id="schedule-at" name="schedule-at" type="datetime-local">
+          </label>
+          <label class="check"><input id="schedule-repeat" name="schedule-repeat" type="checkbox"> Repeat daily</label>
+          <button type="button" id="schedule-run" class="button secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Schedule</button>
+          <button type="button" id="schedule-cancel" class="link" disabled>Cancel schedule</button>
+        </div>
+        <div class="schedule-meta">
+          <span id="schedule-status" class="schedule-status" role="status" aria-live="polite">No scheduled run</span>
+          <button type="button" id="schedule-view-log" class="link" hidden>View last log</button>
+        </div>
+        <p class="helper">Scheduled runs (one-time or daily) only process issues labeled <code>sdd-bug</code>, push the batch branch, and close fixed issues. The daemon must stay running.</p>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card output-card">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Output</p>
+            <h2 id="output-title">Provider response</h2>
+            <p id="run-meta" class="run-meta" hidden></p>
+          </div>
+          <span id="output-badge" class="badge">idle</span>
+        </div>
+        <div id="run-warnings" class="run-warnings" role="status" aria-live="polite" hidden></div>
+        <pre id="output-log" class="output empty">Load issues, preview a dry run, or start a run.</pre>
+        <div class="output-footer">
+          <button type="button" id="jump-latest" class="link" aria-label="Scroll to the latest output" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jump to latest</button>
+        </div>
+      </section>
+    </aside>
+
+    <details class="card advanced">
+      <summary>
+        <div>
+          <span>Advanced settings</span>
+          <small>Auth, filters, branch, agent, and safety options</small>
+        </div>
+        <span class="summary-hint">optional</span>
+      </summary>
+
+      <div class="advanced-body">
+        <fieldset>
+          <legend>Source details</legend>
+          <div class="grid two">
+            <label>
+              <span>Token environment variable</span>
+              <input id="token-env" name="token-env" placeholder="GITHUB_TOKEN" spellcheck="false">
+              <small>Only the variable name is saved. GitHub and GitLab use the gh/glab CLI login when no fallback token is set.</small>
+            </label>
+            <div class="source-panel" data-source-panel="github">
+              <label>
+                <span>GitHub base URL</span>
+                <input id="github-base-url" name="github-base-url" placeholder="https://github.com" spellcheck="false">
+                <small>Use your self-hosted URL for GitHub Enterprise.</small>
+              </label>
+            </div>
+            <div class="source-panel" data-source-panel="gitlab" hidden>
+              <label>
+                <span>GitLab base URL</span>
+                <input id="gitlab-base-url" name="gitlab-base-url" placeholder="https://gitlab.com" spellcheck="false">
+              </label>
+            </div>
+            <div class="source-panel" data-source-panel="jira" hidden>
+              <div class="grid three">
+                <label>
+                  <span>Account email</span>
+                  <input id="jira-email" name="jira-email" placeholder="dev@example.com" spellcheck="false">
+                </label>
+                <label>
+                  <span>Auth mode</span>
+                  <select id="jira-auth" name="jira-auth">
+                    <option value="basic">Basic (email + token)</option>
+                    <option value="bearer">Bearer token</option>
+                  </select>
+                </label>
+                <label>
+                  <span>API version</span>
+                  <select id="jira-api-version" name="jira-api-version">
+                    <option value="3">3 (Jira Cloud)</option>
+                    <option value="2">2 (self-hosted / older)</option>
+                  </select>
+                </label>
+              </div>
+              <small>The Jira base URL is the main field above.</small>
+            </div>
+          </div>
+          <div class="env-strip" id="env-strip" aria-label="Environment variables"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Selection filters</legend>
+          <div class="grid three">
+            <div class="filter-field">
+              <span id="labels-label">Labels</span>
+              <details id="labels-dropdown" class="multi-select">
+                <summary id="labels-summary" aria-describedby="labels-help">No label filter</summary>
+                <div class="multi-select-menu">
+                  <div id="labels-options" class="multi-select-options" role="group" aria-labelledby="labels-label">
+                    <div class="multi-select-empty">Load provider options to choose labels.</div>
+                  </div>
+                </div>
+              </details>
+              <input id="labels" name="labels" type="hidden">
+              <small id="labels-help">Choose any combination. Empty means no label filter.</small>
+              <div class="filter-options-meta">
+                <button type="button" id="load-filter-options" class="link">Load provider options</button>
+                <span id="filter-options-status" role="status" aria-live="polite">Provider options not loaded.</span>
+              </div>
+            </div>
+            <label>
+              <span>State</span>
+              <select id="state" name="state">
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+                <option value="all">All states</option>
+              </select>
+              <small>Choices follow the selected provider.</small>
+            </label>
+            <label>
+              <span>Limit</span>
+              <select id="limit" name="limit">
+                <option value="">All issues</option>
+                <option value="10">10 issues</option>
+                <option value="25">25 issues</option>
+                <option value="50">50 issues</option>
+                <option value="100">100 issues</option>
+              </select>
+              <small>Maximum number of issues.</small>
+            </label>
+          </div>
+          <div class="grid two">
+            <label>
+              <span>Explicit issue IDs</span>
+              <input id="issues" name="issues" placeholder="142, 139 or APP-12, APP-15" spellcheck="false">
+              <small>Used by Load issues to fetch these IDs directly.</small>
+            </label>
+            <label>
+              <span>Jira JQL</span>
+              <textarea id="jql" name="jql" rows="2" placeholder="project = APP AND type = Bug"></textarea>
+              <small>Jira only. You can also build a query from labels and state.</small>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Execution</legend>
+          <div class="grid three">
+            <label>
+              <span>Base branch</span>
+              <select id="base" name="base"></select>
+              <input id="base-input" name="base-input" placeholder="origin/HEAD" spellcheck="false" hidden>
+              <small>Remote branches are listed after the repository loads. Each run creates a new branch from origin/&lt;base&gt;.</small>
+            </label>
+            <label>
+              <span>Agent</span>
+              <select id="agent" name="agent">
+                <option value="auto">Auto-detect</option>
+                <option value="claude">Claude</option>
+                <option value="codex">Codex</option>
+                <option value="opencode">OpenCode</option>
+              </select>
+            </label>
+            <label>
+              <span>Output</span>
+              <select id="output" name="output">
+                <option value="text">Text</option>
+                <option value="json">NDJSON</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid two">
+            <label>
+              <span>Max turns</span>
+              <input id="max-turns" name="max-turns" type="number" min="1" step="1" value="10">
+            </label>
+            <label>
+              <span>Timeout</span>
+              <input id="timeout" name="timeout" placeholder="2h" spellcheck="false">
+              <small>Examples: 90s, 30m, 2h.</small>
+            </label>
+          </div>
+          <div class="check-row">
+            <label class="check"><input id="stash" name="stash" type="checkbox"> Stash a dirty working tree</label>
+            <label class="check"><input id="push" name="push" type="checkbox" checked> Push the batch branch and close fixed issues</label>
+            <label class="check"><input id="fail-fast" name="fail-fast" type="checkbox"> Stop after the first non-fixed issue</label>
+          </div>
+        </fieldset>
+
+        <div class="advanced-footer">
+          <span class="path" id="config-path">.sdd/bugfix.json</span>
+          <button type="button" id="save" class="button secondary">Save settings</button>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

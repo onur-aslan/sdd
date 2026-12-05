@@ -19,7 +19,7 @@ Use tools as appropriate to each story's acceptance criteria; not every tool is 
 
 # Workflow
 
-Parse `$ARGUMENTS`: it may contain a spec path, a number (`max_turns`, the skill-wide budget, default `10`), and/or the flag `--no-verify`, in any order. When `--no-verify` is present, skip the Story Verification phase entirely; everything else runs unchanged. Read the spec — the given path, or `docs/sdd/features/<feature>/spec.md` by default.
+Parse `$ARGUMENTS`: it may contain a spec path, a number (`max_turns`, the maximum number of attempts for each fix, default `3`), and/or the flag `--no-verify`, in any order. When `--no-verify` is present, skip the Story Verification phase entirely; everything else runs unchanged. Read the spec — the given path, or `docs/sdd/features/<feature>/spec.md` by default.
 
 ```mermaid
 flowchart TD
@@ -71,13 +71,13 @@ flowchart TD
 
 # Rules
 - Main Agent orchestrates, runs the baseline checks before any change, and produces the final report.
-- `max_turns` is one shared budget covering the entire workflow; implementation, review, fixes, and per-story verification all consume from it. When it is reached, stop all work and report completed and unfinished tasks honestly.
+- `max_turns` is the maximum number of attempts for each individual fix (a review finding or a failed story), default `3`. When a fix still fails after `max_turns` attempts, stop retrying it, leave it unresolved, and report it honestly with evidence. The rest of the workflow continues unless existing checks fail.
 - Every subagent returns findings, check results, evidence, and blockers to Main Agent. Subagents never call other subagents.
 - Run subagents sequentially, never in parallel.
 - Each verification subagent handles exactly one user story.
 - Verify actual behavior, not just source code, build success, or existing test results.
 - On failure, fix the current story and reverify it.
-- Never finish a stage while existing checks fail; after every fix, rerun applicable checks and repeat until they pass.
+- Never finish a stage while existing checks fail; after every fix, rerun applicable checks and repeat until they pass, within the `max_turns` attempts.
 - The review subagent fixes the findings it discovers before returning its result.
 - No regression: do not restart completed stages or reverify previously passed stories after later fixes.
 - Before making changes, read the spec and run the project's existing checks as a baseline; if any baseline check fails, make no changes and stop.

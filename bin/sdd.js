@@ -6,4 +6,16 @@ const result = await run(process.argv.slice(2));
 
 if (typeof result === 'string') {
   process.stdout.write(`${result}\n`);
+} else if (result && typeof result === 'object') {
+  if (typeof result.output === 'string' && result.output.length > 0) {
+    process.stdout.write(result.output.endsWith('\n') ? result.output : `${result.output}\n`);
+  }
+
+  if (typeof result.stderr === 'string' && result.stderr.length > 0) {
+    process.stderr.write(result.stderr.endsWith('\n') ? result.stderr : `${result.stderr}\n`);
+  }
+
+  if (Number.isInteger(result.exitCode)) {
+    process.exitCode = result.exitCode;
+  }
 }
