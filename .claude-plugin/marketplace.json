@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sdd-plugin-suite",
   "description": "Spec-Driven Development (SDD) plugin suite — core workflows and vibecoding utilities, from planning to implementation.",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "owner": {
     "name": "Onur ASLAN"
   },
@@ -19,7 +19,7 @@
   "plugins": [
     {
       "name": "sdd",
-      "version": "5.0.0",
+      "version": "5.0.1",
       "description": "Core SDD workflow - spec-driven development from planning to implementation. Includes deep-spec, spec-to-task, feature-tdd, sdd-developer, bug-fix, and load-project-features skills.",
       "author": {
         "name": "Onur ASLAN"
@@ -40,7 +40,7 @@
     },
     {
       "name": "vibecoding",
-      "version": "5.0.0",
+      "version": "5.0.1",
       "description": "Vibecoding utilities for autonomous AFK execution, working conventions, safe Git branch merging, and Playwright artifact cleanup. Includes afk, ask-first, merge, and git-cleanup-playwright-artifacts skills.",
       "author": {
         "name": "Onur ASLAN"

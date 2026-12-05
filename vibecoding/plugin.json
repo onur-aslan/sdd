@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vibecoding",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Vibecoding utilities for autonomous AFK execution, working conventions, safe Git branch merging, and Playwright artifact cleanup.",
   "author": {
     "name": "Onur ASLAN"
