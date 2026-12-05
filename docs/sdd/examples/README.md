@@ -92,6 +92,14 @@ node bin\sdd.js fix-bugs --ui
 4. Click **Preview** for a dry run, then **Run selected** for a real run. A dirty
    working tree blocks the run unless **Stash a dirty working tree** is checked
    under **Advanced settings**.
+5. Watch the run in the Output panel. Logs stream live with a heartbeat, the
+   warnings summary lists anything the runner skipped, and **Jump to latest**
+   restores auto-scroll after you scroll up. **Stop** asks for confirmation.
+6. To run later, pick a date and time under **Schedule run**, enable
+   **Repeat daily** if needed, and click **Schedule**. Scheduled runs only
+   process issues labeled `sdd-bug`, push the branch, and close verified
+   issues; keep the UI process running until they fire. **Cancel schedule**
+   removes the pending run.
 
 Settings are saved in `.sdd/bugfix.json`. Only token environment variable names
 are stored; the UI never accepts token values.

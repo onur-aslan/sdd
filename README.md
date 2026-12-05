@@ -173,7 +173,7 @@ sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
 sdd fix-bugs --dry-run --source gitlab --project group/app --label bug
 ```
 
-`--ui` starts a dependency-free local web interface on `127.0.0.1`, prints a
+`--ui` starts a local web interface with no build step on `127.0.0.1`, prints a
 one-time session URL, and opens it in the browser (`--no-open` skips the browser
 and `--port <n>` pins the port). The main flow is deliberately small: in a
 GitHub or GitLab checkout the repository/project is detected from the `origin`
@@ -181,13 +181,17 @@ remote and issues load automatically once auth is ready. Select issues from the
 list, then **Preview** a dry run or **Run selected**. **Load issues** refreshes
 the list; Jira still needs its base URL. Advanced settings for auth, filters,
 branch, agent, and safety options stay collapsed until needed. Runs stream live
-logs and can be stopped from the same screen.
+logs into the output panel with a heartbeat, a warnings summary, and auto-scroll;
+stopping an active run asks for confirmation first.
 
 Scheduled runs created from the UI (one-time or daily) only process issues
 labeled `sdd-bug`, always push the batch branch, and close issues whose fix was
 verified. Every run starts a new `sdd/bugfix-<timestamp>` branch from the
 selected base branch; `--push` enables the same push-and-close behavior for
-manual runs.
+manual runs. The UI process must stay running for a scheduled run to fire.
+
+The interface uses a dark OLED theme with IBM Plex Sans and JetBrains Mono, and
+falls back to system fonts when Google Fonts is unavailable.
 
 When `--source github` or `--source gitlab` is used without `--repo`/`--project`,
 the CLI also infers the value from `origin`. Explicit flags and saved settings
