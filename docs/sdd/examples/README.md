@@ -103,3 +103,41 @@ node bin\sdd.js fix-bugs --ui
 
 Settings are saved in `.sdd/bugfix.json`. Only token environment variable names
 are stored; the UI never accepts token values.
+
+## CLI reference
+
+| Flag | Purpose |
+| --- | --- |
+| `--source <github\|gitlab\|jira>` | Issue tracker to read |
+| `--repo <owner/name>` / `--project <group/name>` | GitHub repository or GitLab project |
+| `--jql <query>` / `--issues <ids>` / `--label <name>` / `--limit <n>` | Issue selection |
+| `--base <branch>` | Branch the batch branch starts from |
+| `--branch <name>` | Override the generated `sdd/bugfix-<timestamp>` name |
+| `--agent <claude\|codex\|opencode>` | Agent CLI to run |
+| `--max-turns <n>` | Passed through to the `bug-fix` skill (default `10`) |
+| `--push` | Push the batch branch and close verified issues after a manual run |
+| `--dry-run` / `--resume <path>` | Inspect without changes, or continue an interrupted run |
+| `--fail-fast` / `--stash` | Stop on the first failure, or stash a dirty working tree |
+| `--output json` | Emit NDJSON results |
+| `--ui` / `--port <n>` / `--no-open` | Start the local UI, pin its port, or skip opening the browser |
+| `--no-save` / `--no-interactive` | Keep the command CI-safe |
+
+When `--repo`/`--project` is omitted, it is inferred from `origin`; explicit
+flags and saved settings win.
+
+### Authentication and settings
+
+- GitHub and GitLab use the authenticated `gh`/`glab` CLI session. If the CLI is
+  unavailable or logged out, `GITHUB_TOKEN`/`GITLAB_TOKEN` are used as a CI
+  fallback.
+- Jira uses `JIRA_EMAIL` + `JIRA_TOKEN`.
+- The wizard and the UI save `.sdd/bugfix.json` and store token **environment
+  variable names** only. The UI shows the CLI authentication state, treats
+  missing token variables as optional when the matching CLI is authenticated,
+  and rejects pasted token values.
+
+### Exit codes
+
+`0` (all selected issues fixed), `1` (at least one not fixed), `2` (preflight
+failure such as missing auth, a dirty tree, a missing base branch, or no
+supported agent).

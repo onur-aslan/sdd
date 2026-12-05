@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-05
+
+### Changed
+- Streamlined the root README: installation and uninstall order fixed, repeated and historical notes removed, and the `sdd fix-bugs` CLI details moved to `docs/sdd/examples/README.md`.
+- Bumped the package, `plugin.json`, and marketplace metadata to `5.0.1`.
+
 ## [5.0.0] - 2026-12-05
 
 ### Added
