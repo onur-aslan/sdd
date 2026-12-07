@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { installSelectedSkills } from './install.js';
+import { installLatestSkills } from './latest-install.js';
 import { getSkillGroups, getSkillsForGroup } from './skills.js';
 import { uninstallSkills } from './uninstall.js';
 import { askInteractiveInstall } from './prompts.js';
@@ -17,7 +18,7 @@ function formatHelp() {
   const targetIds = Object.keys(targets).join('|');
   const pluginIds = Object.keys(getSkillGroups()).join(', ');
 
-  return `SDD - Spec Driven Development\n\nUsage:\n  sdd <command>\n\nCommands:\n  install     Install SDD skills\n  uninstall   Remove SDD skills and the Playwright MCP server\n  workflow    Generate docs/workflow.md for a task type\n  list        Show installed SDD skills\n  update      Update SDD installation\n  doctor      Diagnose SDD installation\n  fix-bugs    Fix selected GitHub, GitLab, or Jira bugs in one batch branch\n\nInstall options (for "sdd install"):\n  --target <${targetIds}>\n  --user              Install to the user directory instead of the current project\n  --all               Install every plugin (${pluginIds})\n  --non-interactive   Skip the interactive prompts\n\nUninstall options (for "sdd uninstall"):\n  --target <${targetIds}>   Limit the cleanup to one target\n  --user                   Limit the cleanup to the user directory\n  --keep-mcp               Keep the Playwright MCP server registered\n  --dry-run                Report what would be removed without changing anything\n\nWorkflow options (for "sdd workflow"):\n  --type <feature|bug-fix>\n\nFix-bugs options (for "sdd fix-bugs"):\n  --source <github|gitlab|jira>\n  --repo <owner/repo> | --project <group/project>\n  --label <label>      Repeatable or comma-separated\n  --state <state> | --jql <jql> | --issues <ids> | --limit <n>\n  --base <branch> | --branch <name>\n  --agent <claude|codex|opencode> | --max-turns <n> | --timeout <duration>\n  --push | --stash | --resume <run-dir> | --fail-fast\n  --no-interactive | --no-save | --output <text|json>\n  --ui | --port <n> | --no-open\n\nOptions:\n  --help\n  --version`;
+  return `SDD - Spec Driven Development\n\nUsage:\n  sdd <command>\n\nCommands:\n  install     Install SDD skills\n  uninstall   Remove SDD skills and the Playwright MCP server\n  workflow    Generate docs/workflow.md for a task type\n  list        Show installed SDD skills\n  update      Update SDD installation\n  doctor      Diagnose SDD installation\n  fix-bugs    Fix selected GitHub, GitLab, or Jira bugs in one batch branch\n\nInstall options (for "sdd install"):\n  latest             Update the global npm package before installing skills\n  --target <${targetIds}>\n  --user              Install to the user directory instead of the current project\n  --all               Install every plugin (${pluginIds})\n  --non-interactive   Skip the interactive prompts\n\nUninstall options (for "sdd uninstall"):\n  --target <${targetIds}>   Limit the cleanup to one target\n  --user                   Limit the cleanup to the user directory\n  --keep-mcp               Keep the Playwright MCP server registered\n  --dry-run                Report what would be removed without changing anything\n\nWorkflow options (for "sdd workflow"):\n  --type <feature|bug-fix>\n\nFix-bugs options (for "sdd fix-bugs"):\n  --source <github|gitlab|jira>\n  --repo <owner/repo> | --project <group/project>\n  --label <label>      Repeatable or comma-separated\n  --state <state> | --jql <jql> | --issues <ids> | --limit <n>\n  --base <branch> | --branch <name>\n  --agent <claude|codex|opencode> | --max-turns <n> | --timeout <duration>\n  --push | --stash | --resume <run-dir> | --fail-fast\n  --no-interactive | --no-save | --output <text|json>\n  --ui | --port <n> | --no-open\n\nOptions:\n  --help\n  --version`;
 }
 
 function readFlagValue(args, flag) {
@@ -91,7 +92,7 @@ function formatUninstallResult(result) {
   return lines.join('\n');
 }
 
-export async function run(argv = process.argv.slice(2)) {
+export async function run(argv = process.argv.slice(2), { installLatest = installLatestSkills } = {}) {
   if (argv[0] === 'fix-bugs') {
     if (argv.slice(1).includes('--help') || argv.slice(1).includes('-h')) {
       return formatFixBugsHelp();
@@ -123,6 +124,10 @@ export async function run(argv = process.argv.slice(2)) {
 
   if (command === 'install') {
     const args = rest;
+
+    if (args[0] === 'latest') {
+      return installLatest({ args: args.slice(1) });
+    }
 
     if (process.stdin.isTTY && !args.includes('--non-interactive')) {
       const options = await askInteractiveInstall();
