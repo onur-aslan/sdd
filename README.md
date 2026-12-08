@@ -38,7 +38,15 @@ npx skills@latest add onur-aslan/sdd
 
 ### Updating
 
-Rerun the install command, or use `npm update -g @onuraslan/sdd` for a global installation. Rerunning the installer also removes skills that are no longer shipped or that belong to a plugin you did not select; nothing else in the target directory is touched.
+For a global npm installation, update both the CLI and the skills with:
+
+```bash
+sdd install latest
+```
+
+This upgrades `@onuraslan/sdd` globally, then runs the updated CLI with the remaining install options. Use `sdd install` without `latest` to reinstall skills from the currently installed CLI.
+
+Rerunning `npx @onuraslan/sdd@latest install` installs the latest skills but does not upgrade a separately installed global `sdd` command. You can also use `npm update -g @onuraslan/sdd` to update only the global CLI. Rerunning the installer removes skills that are no longer shipped or that belong to a plugin you did not select; nothing else in the target directory is touched.
 
 ---
 

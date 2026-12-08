@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [5.0.2] - 2026-12-07
+
+### Fixed
+- `sdd install latest` now upgrades the global npm CLI and runs the updated installer instead of silently ignoring `latest` and installing skills with the old package.
+
+### Changed
+- Bumped the package, `plugin.json`, and marketplace metadata to `5.0.2`.
+
 ## [5.0.1] - 2026-12-05
 
 ### Changed
