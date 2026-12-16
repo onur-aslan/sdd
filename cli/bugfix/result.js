@@ -4,57 +4,115 @@ function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function findJsonObjects(text) {
-  const objects = [];
-  const source = String(text || '');
+const MAX_PARSE_CHAR_FACTOR = 8;
 
-  for (let start = 0; start < source.length; start += 1) {
-    if (source[start] !== '{') {
+function matchObjectSpans(source) {
+  const spans = [];
+  const stack = [];
+  let inString = false;
+  let escaped = false;
+
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === '\\') {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+
       continue;
     }
 
-    let depth = 0;
-    let inString = false;
-    let escaped = false;
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
 
-    for (let cursor = start; cursor < source.length; cursor += 1) {
-      const char = source[cursor];
+    if (char === '{') {
+      stack.push({ start: index, parent: stack.length > 0 ? stack[stack.length - 1].start : null });
+      continue;
+    }
 
-      if (inString) {
-        if (escaped) {
-          escaped = false;
-        } else if (char === '\\') {
-          escaped = true;
-        } else if (char === '"') {
-          inString = false;
-        }
+    if (char === '}') {
+      const open = stack.pop();
+
+      if (open) {
+        spans.push({ start: open.start, end: index, parent: open.parent });
+      }
+    }
+  }
+
+  return spans;
+}
+
+// One linear pass finds every balanced "{...}" span. Only the outermost closed spans
+// are parsed first, so a truncated or brace-heavy log cannot turn extraction into
+// O(n^2); nested spans are a budgeted fallback for prose that wraps real JSON.
+export function findJsonObjects(text) {
+  const source = String(text || '');
+  const candidates = matchObjectSpans(source).sort((left, right) => left.start - right.start);
+
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const closedStarts = new Set(candidates.map((entry) => entry.start));
+  const outermostStarts = new Set(
+    candidates
+      .filter((entry) => entry.parent === null || !closedStarts.has(entry.parent))
+      .map((entry) => entry.start)
+  );
+  const objects = [];
+  let budget = source.length * MAX_PARSE_CHAR_FACTOR + 1_000;
+
+  const attempt = (entry) => {
+    const length = entry.end - entry.start + 1;
+
+    if (length > budget) {
+      return null;
+    }
+
+    budget -= length;
+
+    try {
+      const parsed = JSON.parse(source.slice(entry.start, entry.end + 1));
+
+      return isObject(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+
+  for (const entry of candidates) {
+    if (!outermostStarts.has(entry.start)) {
+      continue;
+    }
+
+    const parsed = attempt(entry);
+
+    if (parsed) {
+      objects.push(parsed);
+    }
+  }
+
+  if (objects.length === 0) {
+    for (const entry of candidates) {
+      if (budget <= 0) {
+        break;
+      }
+
+      if (outermostStarts.has(entry.start)) {
         continue;
       }
 
-      if (char === '"') {
-        inString = true;
-      } else if (char === '{') {
-        depth += 1;
-      } else if (char === '}') {
-        depth -= 1;
+      const parsed = attempt(entry);
 
-        if (depth === 0) {
-          const candidate = source.slice(start, cursor + 1);
-
-          try {
-            const parsed = JSON.parse(candidate);
-
-            if (isObject(parsed)) {
-              objects.push(parsed);
-            }
-
-            start = cursor;
-          } catch {
-            // Not valid JSON; keep scanning so a nested object can still be extracted.
-          }
-
-          break;
-        }
+      if (parsed) {
+        objects.push(parsed);
       }
     }
   }

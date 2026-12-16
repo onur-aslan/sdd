@@ -7,6 +7,6 @@ export { createGithubSource, githubApiBase, normalizeGithubIssue } from './sourc
 export { createGitlabSource, gitlabApiBase, normalizeGitlabIssue } from './sources/gitlab.js';
 export { createJiraSource, jiraApiBase, normalizeJiraIssue, adfToText } from './sources/jira.js';
 export { requestJson, parseRetryAfter } from './http.js';
-export { detectAgent, findInstalledAgents, buildAgentInvocation, runAgentProcess } from './agents.js';
+export { detectAgent, findInstalledAgents, buildAgentCommand, describeAgentInvocation, findNativeExecutable, runAgentProcess } from './agents.js';
 export { extractJsonObject, validateBugFixResult, normalizeBugFixResult, createBlockedResult } from './result.js';
-export { buildIssuePrompt, promptFileName, resultFileName } from './prompt.js';
+export { buildIssuePrompt, buildPromptPreview, promptFileName, resultFileName } from './prompt.js';

@@ -34,19 +34,22 @@ import {
 import {
   createBlockedResult,
   extractJsonObject,
+  findJsonObjects,
   normalizeBugFixResult,
   parseAgentOutput,
   validateBugFixResult
 } from '../cli/bugfix/result.js';
 import {
   buildAgentCommand,
-  buildAgentInvocation,
+  describeAgentInvocation,
   detectAgent,
+  findInstalledAgents,
+  findNativeExecutable,
   runAgentProcess,
   selectAgent
 } from '../cli/bugfix/agents.js';
 import { createGit, nextBranchName, parseRemoteUrl, resolveBranchName, uniqueName } from '../cli/bugfix/git.js';
-import { buildIssuePrompt, MAX_PROMPT_CHARS } from '../cli/bugfix/prompt.js';
+import { buildIssuePrompt, buildPromptPreview, MAX_PROMPT_CHARS } from '../cli/bugfix/prompt.js';
 import { runFixBugs, formatRunStamp } from '../cli/bugfix/runner.js';
 
 function tempDir(prefix = 'sdd-bugfix-') {
@@ -131,10 +134,14 @@ function fixedResult(overrides = {}) {
   };
 }
 
-function promptPathFromArgs(args) {
-  const match = args.join(' ').match(/([^\s"']+\.prompt\.md)/);
+function promptFromArgs(args) {
+  return Array.isArray(args) ? (args[1] || '') : '';
+}
 
-  return match ? match[1] : null;
+function issueIdFromPrompt(prompt) {
+  const match = String(prompt).match(/(?:# Issue |issue #)([^:\n]+):/);
+
+  return match ? match[1].trim() : null;
 }
 
 function issue(id, overrides = {}) {
@@ -618,6 +625,90 @@ test('Jira combines required labels with an existing JQL', async () => {
   );
 });
 
+test('provider issue lists page through every result instead of truncating', async () => {
+  const githubCalls = [];
+  const githubPage = (count, start, extra = {}) => Array.from({ length: count }, (_, index) => ({
+    number: start + index,
+    title: `Issue ${start + index}`,
+    body: 'body',
+    labels: [],
+    html_url: `https://github.com/acme/app/issues/${start + index}`,
+    ...extra
+  }));
+  const github = createGithubSource({
+    config: { repo: 'acme/app', baseUrl: 'https://github.com' },
+    token: 't',
+    fetchImpl: async (url) => {
+      githubCalls.push(url);
+      const page = new URL(url).searchParams.get('page');
+
+      if (page === '1') {
+        return response(200, [...githubPage(99, 1), ...githubPage(1, 100, { pull_request: { url: 'pr' } })]);
+      }
+
+      return response(200, githubPage(2, 101));
+    }
+  });
+
+  assert.equal((await github.listIssues()).length, 101);
+  assert.equal(githubCalls.length, 2);
+  assert.equal(new URL(githubCalls[0]).searchParams.get('page'), '1');
+  assert.equal(new URL(githubCalls[1]).searchParams.get('page'), '2');
+  assert.equal((await github.listIssues({ limit: 1 })).length, 1);
+
+  const gitlabCalls = [];
+  const gitlab = createGitlabSource({
+    config: { project: 'group/project', baseUrl: 'https://gitlab.com' },
+    token: 't',
+    fetchImpl: async (url) => {
+      gitlabCalls.push(url);
+      const page = new URL(url).searchParams.get('page');
+      const start = page === '1' ? 1 : 101;
+      const count = page === '1' ? 100 : 1;
+
+      return response(200, Array.from({ length: count }, (_, index) => ({
+        iid: start + index,
+        title: `Issue ${start + index}`,
+        description: 'body',
+        labels: []
+      })));
+    }
+  });
+
+  assert.equal((await gitlab.listIssues()).length, 101);
+  assert.equal(new URL(gitlabCalls[1]).searchParams.get('page'), '2');
+
+  const jiraCalls = [];
+  const jira = createJiraSource({
+    config: {
+      baseUrl: 'https://jira.example.com',
+      auth: 'bearer',
+      apiVersion: '3',
+      jql: 'project = APP'
+    },
+    token: 't',
+    fetchImpl: async (url) => {
+      jiraCalls.push(url);
+      const startAt = Number(new URL(url).searchParams.get('startAt') || 0);
+      const count = startAt === 0 ? 100 : 1;
+
+      return response(200, {
+        startAt,
+        maxResults: 100,
+        total: 101,
+        issues: Array.from({ length: count }, (_, index) => ({
+          key: `APP-${startAt + index + 1}`,
+          fields: { summary: 'summary', description: 'body' }
+        }))
+      });
+    }
+  });
+
+  assert.equal((await jira.listIssues()).length, 101);
+  assert.equal(jiraCalls.length, 2);
+  assert.equal(new URL(jiraCalls[1]).searchParams.get('startAt'), '100');
+});
+
 test('provider sources close fixed issues', async () => {
   const githubCalls = [];
   const github = createGithubSource({
@@ -771,6 +862,27 @@ test('agent JSON extraction prefers bug-fix and invalid output becomes blocked',
   assert.equal(createBlockedResult({ issue: { id: '1', title: 'Broken' }, maxTurns: 7, reason: 'x' }).limitations.length, 1);
 });
 
+test('JSON extraction recovers the result from prose and stays linear on brace-heavy output', () => {
+  const result = fixedResult();
+  const prose = `Agent log:\nretry when (x) { y(); }\nResult:\n${JSON.stringify(result)}\ndone`;
+
+  assert.equal(extractJsonObject(prose).skill, 'bug-fix');
+
+  // Valid JSON wrapped in balanced but invalid braces is still recovered.
+  const wrapped = `{ pseudo code {"skill":"bug-fix","status":"blocked"} }`;
+  assert.equal(extractJsonObject(wrapped).status, 'blocked');
+
+  // A truncated brace blob before the real object must not stop the lookup.
+  const truncated = `${'{'.repeat(500)} truncated output\n${JSON.stringify(result)}`;
+  assert.equal(extractJsonObject(truncated).skill, 'bug-fix');
+
+  const startedAt = Date.now();
+  assert.deepEqual(findJsonObjects('{'.repeat(200_000)), []);
+  const elapsed = Date.now() - startedAt;
+
+  assert.ok(elapsed < 2_000, `brace-heavy output took ${elapsed}ms`);
+});
+
 test('prompt building caps context and truncates comments last', () => {
   const comments = Array.from({ length: 30 }, (_, index) => ({
     author: `user${index}`,
@@ -784,12 +896,12 @@ test('prompt building caps context and truncates comments last', () => {
     labels: ['bug'],
     comments,
     url: 'https://example.com/142',
-    source: 'github'
+    source: 'jira'
   }, { maxTurns: 4, branch: 'sdd/x' });
 
   assert.ok(prompt.length <= MAX_PROMPT_CHARS);
-  assert.match(prompt, /max_turns = 4/);
-  assert.match(prompt, /--output json/);
+  assert.match(prompt, /^\/bug-fix 4 --output json/);
+  assert.match(prompt, /# Issue 142: Huge issue/);
   assert.match(prompt, /## Comments/);
 
   const hugeBody = buildIssuePrompt({
@@ -799,10 +911,40 @@ test('prompt building caps context and truncates comments last', () => {
     labels: [],
     comments: [],
     url: '',
-    source: 'github'
+    source: 'jira'
   }, { maxTurns: 1 });
 
   assert.ok(hugeBody.length <= MAX_PROMPT_CHARS);
+});
+
+test('prompt embeds the issue context read by the CLI, preview shows only the title', () => {
+  const github = buildIssuePrompt({
+    id: '142',
+    title: 'Checkout total is wrong',
+    body: 'Steps: add item, open checkout, total is 0.\nMore details follow.',
+    labels: ['bug', 'checkout'],
+    comments: [{ author: 'qa', body: 'Happens on mobile too.', createdAt: '2026-12-01' }],
+    url: 'https://github.com/acme/app/issues/142',
+    source: 'github'
+  }, { maxTurns: 4 });
+
+  assert.match(github, /^\/bug-fix 4 --output json\n\n# Issue 142: Checkout total is wrong\n/);
+  assert.match(github, /- Source: github/);
+  assert.match(github, /https:\/\/github\.com\/acme\/app\/issues\/142/);
+  assert.match(github, /- Labels: bug, checkout/);
+  assert.match(github, /## Description\n\nSteps: add item, open checkout, total is 0\.\nMore details follow\./);
+  assert.match(github, /### Comments/);
+  assert.match(github, /Happens on mobile too\./);
+  assert.doesNotMatch(github, /issue view/);
+
+  const preview = buildPromptPreview({ issue: { id: '142', title: 'Checkout total is wrong\nwith a long title', source: 'github' }, maxTurns: 4 });
+
+  assert.equal(preview, '/bug-fix 4 --output json — GitHub issue #142: Checkout total is wrong with a long title');
+  assert.equal(preview.includes('\n'), false);
+
+  const gitlab = buildPromptPreview({ id: '7', title: 'Login fails', source: 'gitlab' }, { maxTurns: 2 });
+
+  assert.equal(gitlab, '/bug-fix 2 --output json — GitLab issue #7: Login fails');
 });
 
 test('agent detection, overrides, cursor rejection, and commands', () => {
@@ -827,14 +969,49 @@ test('agent detection, overrides, cursor rejection, and commands', () => {
 
   assert.equal(buildAgentCommand('codex', 'fix it', { platform: 'linux' }).args[0], 'exec');
   assert.equal(buildAgentCommand('opencode', 'fix it', { platform: 'linux' }).args[0], 'run');
-  assert.ok(buildAgentCommand('claude', 'x'.repeat(30_000), { platform: 'linux' }).stdin);
+  assert.ok(buildAgentCommand('claude', 'x'.repeat(120_000), { platform: 'linux' }).stdin);
+  assert.equal(buildAgentCommand('claude', 'x'.repeat(30_000), { platform: 'linux' }).stdin, null);
 
   const windows = buildAgentCommand('claude', 'a & b %PATH%', { platform: 'win32' });
   assert.equal(windows.promptInArgs, false);
   assert.match(windows.stdin, /a & b/);
 
-  const invocation = buildAgentInvocation('claude', '.sdd/prompt.md');
-  assert.match(invocation.args.join(' '), /\.sdd\/prompt\.md/);
+  const nativeWindows = buildAgentCommand('claude', '/bug-fix 4 --output json', {
+    platform: 'win32',
+    executable: 'C:\\bin\\claude.exe'
+  });
+  assert.equal(nativeWindows.promptInArgs, true);
+  assert.equal(nativeWindows.stdin, null);
+  assert.equal(
+    describeAgentInvocation('claude', '/bug-fix 4 --output json', {
+      platform: 'win32',
+      executable: 'C:\\bin\\claude.exe'
+    }),
+    'claude -p "<prompt>" --output-format text --dangerously-skip-permissions'
+  );
+
+  const exePath = path.win32.join('C:\\Users\\pair', 'claude.exe');
+  assert.equal(
+    findNativeExecutable('claude', {
+      platform: 'win32',
+      env: { PATH: 'C:\\Windows;C:\\Users\\pair', PATHEXT: '.EXE;.CMD' },
+      exists: (candidate) => candidate === exePath
+    }),
+    exePath
+  );
+  assert.equal(
+    findNativeExecutable('opencode', {
+      platform: 'win32',
+      env: { PATH: 'C:\\npm', PATHEXT: '.CMD' },
+      exists: () => true
+    }),
+    null
+  );
+  assert.equal(findNativeExecutable('claude', { platform: 'linux', exists: () => true }), null);
+
+  const slash = buildAgentCommand('claude', '/bug-fix 4 --output json', { platform: 'linux' });
+  assert.equal(slash.args[1], '/bug-fix 4 --output json');
+  assert.equal(slash.stdin, null);
 });
 
 test('branch names include collision suffixes and --branch overrides exactly', () => {
@@ -941,10 +1118,9 @@ test('runner writes bug-fix JSON, prompt files, and a summary, and exits 1 on a 
     cwd,
     source,
     agent: async ({ args }) => {
-      const promptPath = promptPathFromArgs(args);
-      const prompt = fs.readFileSync(path.resolve(cwd, promptPath), 'utf8');
-      assert.match(prompt, /bug-fix/);
-      const id = path.basename(promptPath, '.prompt.md');
+      const prompt = promptFromArgs(args);
+      assert.match(prompt, /^\/bug-fix 10 --output json/);
+      const id = issueIdFromPrompt(prompt);
       agentCalls.push(id);
 
       return {
@@ -990,6 +1166,7 @@ test('runner writes bug-fix JSON, prompt files, and a summary, and exits 1 on a 
   assert.ok(normalizeBugFixResult(result2));
   assert.ok(!fs.readFileSync(path.join(runDir, '2.json'), 'utf8').includes('secret-token'));
   assert.ok(!fs.readFileSync(path.join(runDir, '2.prompt.md'), 'utf8').includes('secret-token'));
+  assert.match(fs.readFileSync(path.join(runDir, '2.prompt.md'), 'utf8'), /# Issue 2: Issue 2/);
   assert.match(fs.readFileSync(path.join(runDir, '2.prompt.md'), 'utf8'), /\[redacted\]/);
 });
 
@@ -1056,7 +1233,26 @@ test('dry-run shows the selection and writes nothing', async () => {
   assert.match(result.output, /Agent: \(not detected\)/);
   assert.match(result.output, /Branch: sdd\/bugfix-/);
   assert.match(result.output, /9\.prompt\.md/);
+  assert.match(result.output, /Commands:/);
+  assert.match(result.output, /claude -p "<prompt>" --output-format text --dangerously-skip-permissions/);
+  assert.match(result.output, /codex exec --full-auto "<prompt>"/);
+  assert.match(result.output, /opencode run "<prompt>"/);
   assert.ok(!fs.existsSync(path.join(cwd, '.sdd')));
+});
+
+test('dry-run shows the detected agent invocation per issue', async () => {
+  const cwd = tempDir();
+  const { result } = await runWithFakes({
+    args: ['--source', 'github', '--repo', 'acme/app', '--no-interactive', '--issues', '1', '--dry-run'],
+    cwd,
+    source: { getIssue: async (id) => issue(id) },
+    detectAgent: () => ({ id: 'codex', detected: true, warning: null })
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /Agent: codex \(auto\)/);
+  assert.match(result.output, /#1  codex exec --full-auto "\/bug-fix 10 --output json — GitHub issue #1: Issue 1"/);
+  assert.doesNotMatch(result.output, /Body/);
 });
 
 test('TTY selection accepts a comma-separated subset', async () => {
@@ -1096,7 +1292,7 @@ test('TTY selection accepts a comma-separated subset', async () => {
     }),
     detectAgentFn: () => ({ id: 'claude', detected: false, warning: null }),
     runAgentFn: async ({ args }) => {
-      agentCalls.push(promptPathFromArgs(args));
+      agentCalls.push(issueIdFromPrompt(promptFromArgs(args)));
       return { stdout: JSON.stringify(fixedResult()), stderr: '', code: 0, timedOut: false };
     },
     platform: 'linux'
@@ -1110,8 +1306,7 @@ test('TTY selection accepts a comma-separated subset', async () => {
   const result = await promise;
   assert.equal(result.exitCode, 0);
   assert.equal(agentCalls.length, 2);
-  assert.match(agentCalls[0], /1\.prompt\.md/);
-  assert.match(agentCalls[1], /3\.prompt\.md/);
+  assert.deepEqual(agentCalls, ['1', '3']);
   assert.match(stdout.text(), /Select issues/);
   assert.match(stdout.text(), /#2/);
 });
@@ -1173,10 +1368,11 @@ test('fail-fast stops after the first non-fixed issue', async () => {
     cwd,
     source: { getIssue: async (id) => issue(id) },
     agent: async ({ args }) => {
-      const promptPath = promptPathFromArgs(args);
-      calls.push(promptPath);
+      const prompt = promptFromArgs(args);
+      const id = issueIdFromPrompt(prompt);
+      calls.push(id);
       return {
-        stdout: JSON.stringify(fixedResult({ status: promptPath.includes('1.prompt') ? 'unresolved' : 'fixed' })),
+        stdout: JSON.stringify(fixedResult({ status: id === '1' ? 'unresolved' : 'fixed' })),
         stderr: '',
         code: 0,
         timedOut: false
@@ -1186,7 +1382,7 @@ test('fail-fast stops after the first non-fixed issue', async () => {
 
   assert.equal(result.exitCode, 1);
   assert.equal(calls.length, 1);
-  assert.match(calls[0], /1\.prompt\.md/);
+  assert.equal(calls[0], '1');
 });
 
 test('an issue that fails to load becomes blocked while the batch continues', async () => {
@@ -1205,14 +1401,14 @@ test('an issue that fails to load becomes blocked while the batch continues', as
       }
     },
     agent: async ({ args }) => {
-      agentCalls.push(promptPathFromArgs(args));
+      agentCalls.push(issueIdFromPrompt(promptFromArgs(args)));
       return { stdout: JSON.stringify(fixedResult()), stderr: '', code: 0, timedOut: false };
     }
   });
 
   assert.equal(result.exitCode, 1);
   assert.equal(agentCalls.length, 1);
-  assert.match(agentCalls[0], /2\.prompt\.md/);
+  assert.equal(agentCalls[0], '2');
 
   const runDir = path.join(cwd, '.sdd', 'bugfix-runs', fs.readdirSync(path.join(cwd, '.sdd', 'bugfix-runs'))[0]);
   const blocked = JSON.parse(fs.readFileSync(path.join(runDir, '1.json'), 'utf8'));
@@ -1227,7 +1423,7 @@ test('agent failures and invalid output become blocked while the batch continues
     cwd,
     source: { getIssue: async (id) => issue(id) },
     agent: async ({ args }) => {
-      if (args.join(' ').includes('1.prompt.md')) {
+      if (issueIdFromPrompt(promptFromArgs(args)) === '1') {
         throw new Error('agent crashed');
       }
 
@@ -1304,15 +1500,14 @@ test('resume skips completed issues and retries blocked ones', async () => {
     cwd,
     source: { getIssue: async (id) => issue(id) },
     agent: async ({ args }) => {
-      const promptPath = promptPathFromArgs(args);
-      agentCalls.push(promptPath);
+      agentCalls.push(issueIdFromPrompt(promptFromArgs(args)));
       return { stdout: JSON.stringify(fixedResult()), stderr: '', code: 0, timedOut: false };
     }
   });
 
   assert.equal(result.exitCode, 0);
   assert.equal(agentCalls.length, 1);
-  assert.match(agentCalls[0], /2\.prompt\.md/);
+  assert.equal(agentCalls[0], '2');
 
   const summary = JSON.parse(fs.readFileSync(path.join(runDir, 'summary.json'), 'utf8'));
   assert.equal(summary.counts.fixed, 2);
@@ -1452,6 +1647,21 @@ test('agent process timeout kills the child and reports timedOut', async () => {
   assert.ok(calls[0].args.join(' ').includes('/d /s /c'));
 });
 
+test('an agent that exits before reading stdin does not crash the batch', async () => {
+  const outcome = await runAgentProcess({
+    command: process.execPath,
+    args: ['-e', 'process.exit(0)'],
+    stdin: 'x'.repeat(1_000_000),
+    executable: process.execPath,
+    platform: process.platform,
+    timeoutMs: 30_000
+  });
+
+  assert.equal(outcome.error, null);
+  assert.equal(outcome.code, 0);
+  assert.equal(outcome.timedOut, false);
+});
+
 test('agent process streams output through onOutput', async () => {
   const child = new EventEmitter();
   child.pid = 4243;
@@ -1510,8 +1720,7 @@ test('--push closes fixed issues after a successful push', async () => {
       closeIssue: async (id) => closed.push(String(id))
     },
     agent: async ({ args }) => {
-      const promptPath = promptPathFromArgs(args);
-      const id = path.basename(promptPath, '.prompt.md');
+      const id = issueIdFromPrompt(promptFromArgs(args));
       const status = id === '1' ? 'fixed' : 'blocked';
 
       return {
@@ -1593,4 +1802,90 @@ test('fixed issues are not closed without --push', async () => {
   assert.deepEqual(closed, []);
   assert.match(result.output, /not closed because the branch was not pushed/);
   assert.ok(result.warnings.some((warning) => /not closed because the branch was not pushed/.test(warning)));
+});
+
+
+test('an agent that returns no JSON reports its exit code and stderr', async () => {
+  const cwd = tempDir();
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1']),
+    cwd,
+    source: { getIssue: async (id) => issue(id) },
+    agent: async () => ({ stdout: '', stderr: 'Claude Code does not recognize the model', code: 2, timedOut: false })
+  });
+
+  assert.equal(result.exitCode, 1);
+
+  const runDir = path.join(cwd, '.sdd', 'bugfix-runs', fs.readdirSync(path.join(cwd, '.sdd', 'bugfix-runs'))[0]);
+  const blocked = JSON.parse(fs.readFileSync(path.join(runDir, '1.json'), 'utf8'));
+
+  assert.equal(blocked.status, 'blocked');
+  assert.match(blocked.limitations[0], /exit code 2/);
+  assert.match(blocked.limitations[0], /stderr: Claude Code does not recognize the model/);
+  // The warning array is the only channel that used to reach the summary silently.
+  assert.match(result.output, /exit code 2/);
+});
+
+test('a truncated agent output says so instead of reporting an unexplained parse failure', async () => {
+  const cwd = tempDir();
+
+  const { result } = await runWithFakes({
+    args: runArgs(['--issues', '1']),
+    cwd,
+    source: { getIssue: async (id) => issue(id) },
+    agent: async () => ({ stdout: 'x'.repeat(10), stderr: '', code: 0, timedOut: false, truncated: true })
+  });
+
+  const runDir = path.join(cwd, '.sdd', 'bugfix-runs', fs.readdirSync(path.join(cwd, '.sdd', 'bugfix-runs'))[0]);
+  const blocked = JSON.parse(fs.readFileSync(path.join(runDir, '1.json'), 'utf8'));
+
+  assert.match(blocked.limitations[0], /agent output truncated at 10 MB/);
+  assert.equal(result.exitCode, 1);
+});
+
+test('dry-run fails on an unsupported --agent instead of silently previewing', async () => {
+  const cwd = tempDir();
+
+  const { result } = await runWithFakes({
+    args: ['--source', 'github', '--repo', 'acme/app', '--no-interactive', '--issues', '1', '--dry-run', '--agent', 'cursor'],
+    cwd,
+    source: { getIssue: async (id) => issue(id) },
+    detectAgent: (options) => detectAgent(options)
+  });
+
+  assert.equal(result.exitCode, 2);
+  assert.match(result.output, /not supported in v1/);
+});
+
+test('a corrupt agent metadata record is reported, not read as "not installed"', () => {
+  const cwd = tempDir();
+  fs.mkdirSync(path.join(cwd, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.claude', 'sdd.json'), '{ not json', 'utf8');
+
+  const report = [];
+  findInstalledAgents(cwd, { report });
+
+  assert.ok(report.some((entry) => entry.startsWith('claude (project): corrupt')), report.join(' | '));
+  assert.ok(report.some((entry) => /sdd.json/.test(entry)));
+});
+
+test('git branch fallbacks report the underlying git error', () => {
+  const git = createGit({
+    run: (args) => ({
+      status: 1,
+      stdout: '',
+      stderr: 'fatal: a branch named \'sdd/bugfix-1\' already exists',
+      error: null
+    })
+  });
+
+  assert.throws(
+    () => git.createBranch('sdd/bugfix-1', 'origin/main'),
+    /Unable to create branch sdd.bugfix-1 from origin.main: fatal: a branch named/
+  );
+  assert.throws(
+    () => git.switchBranch('sdd/bugfix-1'),
+    /Unable to switch to branch sdd.bugfix-1: fatal: a branch named/
+  );
 });

@@ -43,10 +43,22 @@ Branch: sdd/bugfix-YYYYMMDD-HHmm
 Agent: claude
 Issues:
   #9001  `fix-bugs --dry-run` should show the issue URL
-Prompt files:
+Would write prompt files:
   .sdd/bugfix-runs/YYYYMMDD-HHmm/9001.prompt.md
+Commands:
+  #9001  claude -p "/bug-fix 10 --output json — GitHub issue #9001: `fix-bugs --dry-run` should show the issue URL" --output-format text --dangerously-skip-permissions
 exit=0
 ```
+
+`Commands` shows the agent invocation for each issue. The dry run keeps the
+command one line long by showing only the issue title: the description and
+comments are read by the CLI (the GitHub/GitLab/Jira source readers) and are
+written into the prompt file listed under `Prompt files`, which is the exact
+prompt a real run sends. The prompt is passed as an argument whenever the
+platform allows it: always on Linux, macOS, and WSL, and on Windows when the
+agent CLI is a native `.exe`. If the CLI is an npm `.cmd` shim or the prompt is
+too long, the command line ends with `(prompt via stdin)` and the prompt follows
+on the next lines.
 
 The dry run does not create a branch, does not run an agent, and does not write
 `.sdd/bugfix-runs/`. It still performs `git fetch origin main`, so use a base

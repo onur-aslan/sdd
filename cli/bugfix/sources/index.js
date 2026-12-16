@@ -24,13 +24,39 @@ function cliFailureMessage(source, auth) {
   const command = source === 'github' ? 'gh' : 'glab';
   const label = source === 'github' ? 'GitHub' : 'GitLab';
   const fallback = source === 'github' ? 'GITHUB_TOKEN' : 'GITLAB_TOKEN';
-  const host = auth?.host ? ` for ${auth.host}` : '';
+
+  if (auth?.checkFailed) {
+    // A broken check (spawn error, timeout) is not a logged-out session, so the wording must not
+    // send the user to `${command} auth login` while the real fault is still unexplained.
+    return `Could not use the ${label} CLI (${command}): ${auth.message || 'the auth check failed.'} Using ${fallback} from the environment instead.`;
+  }
 
   if (!auth?.installed) {
     return `${label} CLI (${command}) is not installed. Install it and run "${command} auth login", or set ${fallback} for CI.`;
   }
 
-  return `${label} CLI (${command}) is not authenticated${host}. Run "${command} auth login", or set ${fallback} for CI.`;
+  return `${label} CLI (${command}) is not authenticated. Run "${command} auth login", or set ${fallback} for CI.`;
+}
+
+function cliFallbackNotice(source, auth) {
+  const command = source === 'github' ? 'gh' : 'glab';
+  const label = source === 'github' ? 'GitHub' : 'GitLab';
+  const fallback = source === 'github' ? 'GITHUB_TOKEN' : 'GITLAB_TOKEN';
+
+  if (auth?.checkFailed) {
+    // The token path is used, but the reason it was used has to reach the user.
+    return cliFailureMessage(source, auth);
+  }
+
+  if (auth?.installed === false) {
+    return null;
+  }
+
+  return `${label} CLI (${command}) was not used: ${auth?.message || 'not authenticated.'} Using ${fallback} from the environment.`;
+}
+
+function withAuthWarning(source, warning) {
+  return Object.assign(source, { authWarning: warning || null });
 }
 
 function cliFetchFor(source, { config, cwd, env, spawnImpl, cliFetchFactory }) {
@@ -60,6 +86,7 @@ export function createSource({
 
   if (config.source === 'github') {
     let token = findCredential(env, config.github.tokenEnv, ['GITHUB_TOKEN', 'GH_TOKEN']);
+  let githubNotice = null;
 
     if (canTryCli) {
       const auth = cliAuthFn({
@@ -72,26 +99,29 @@ export function createSource({
       });
 
       if (auth.authenticated) {
-        return createGithubSource({
+        return withAuthWarning(createGithubSource({
           config: config.github,
           token: 'cli',
           ...options,
           fetchImpl: cliFetchFor('github', { config, cwd, env, spawnImpl, cliFetchFactory })
-        });
+        }), null);
       }
 
       if (!token) {
         throw new PreflightError(cliFailureMessage('github', auth));
       }
+
+      githubNotice = cliFallbackNotice('github', auth);
     }
 
     token = token || getCredential(env, config.github.tokenEnv, ['GITHUB_TOKEN', 'GH_TOKEN']);
 
-    return createGithubSource({ config: config.github, token, ...options });
+    return withAuthWarning(createGithubSource({ config: config.github, token, ...options }), githubNotice);
   }
 
   if (config.source === 'gitlab') {
     let token = findCredential(env, config.gitlab.tokenEnv, ['GITLAB_TOKEN', 'GLAB_TOKEN']);
+  let gitlabNotice = null;
 
     if (canTryCli) {
       const auth = cliAuthFn({
@@ -104,22 +134,24 @@ export function createSource({
       });
 
       if (auth.authenticated) {
-        return createGitlabSource({
+        return withAuthWarning(createGitlabSource({
           config: config.gitlab,
           token: 'cli',
           ...options,
           fetchImpl: cliFetchFor('gitlab', { config, cwd, env, spawnImpl, cliFetchFactory })
-        });
+        }), null);
       }
 
       if (!token) {
         throw new PreflightError(cliFailureMessage('gitlab', auth));
       }
+
+      gitlabNotice = cliFallbackNotice('gitlab', auth);
     }
 
     token = token || getCredential(env, config.gitlab.tokenEnv, ['GITLAB_TOKEN', 'GLAB_TOKEN']);
 
-    return createGitlabSource({ config: config.gitlab, token, ...options });
+    return withAuthWarning(createGitlabSource({ config: config.gitlab, token, ...options }), gitlabNotice);
   }
 
   if (config.source === 'jira') {

@@ -18,6 +18,11 @@ export function trimBaseUrl(baseUrl) {
   return String(baseUrl || '').replace(/\/+$/, '');
 }
 
+// List endpoints are paged so a repository with more than one API page of issues
+// is not silently truncated. The page cap keeps a pathological selection bounded.
+export const LIST_PAGE_SIZE = 100;
+export const MAX_LIST_PAGES = 50;
+
 export function buildUrl(base, pathname, query = {}) {
   const url = new URL(`${trimBaseUrl(base)}${pathname}`);
 

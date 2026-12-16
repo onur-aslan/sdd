@@ -1,5 +1,6 @@
 import { cliDetails } from './cli-auth.js';
 import { cliErrorMessage, parseCliHttpStatus, runCliCommand } from './cli.js';
+import { ProviderError } from './errors.js';
 
 function endpointFor(source, pathname) {
   let endpoint = pathname;
@@ -62,10 +63,19 @@ export function createCliFetch({
     const httpStatus = parseCliHttpStatus(result.stderr);
 
     if (result.error && httpStatus === null) {
-      throw new Error(cliErrorMessage(result));
+      throw new ProviderError(cliErrorMessage(result), { retryable: Boolean(result.timedOut) });
     }
 
-    const status = result.code === 0 ? 200 : (httpStatus || 401);
+    // A CLI failure with no parsable HTTP status used to become a fake 401: an auth error the
+    // retry layer treats as terminal. Report it as a provider failure instead, flagged retryable
+    // when the command only timed out.
+    if (httpStatus === null && result.code !== 0) {
+      throw new ProviderError(cliErrorMessage(result) || `The ${details.command} command failed.`, {
+        retryable: Boolean(result.timedOut)
+      });
+    }
+
+    const status = result.code === 0 ? 200 : (httpStatus || 502);
     const body = result.stdout || (status >= 400 ? result.stderr : '');
 
     return responseLike(status, body);

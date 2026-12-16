@@ -1,6 +1,6 @@
 import { requestJson } from '../http.js';
 import { PreflightError, ProviderError } from '../errors.js';
-import { buildUrl, splitLabelList, toComment, trimBaseUrl } from './common.js';
+import { LIST_PAGE_SIZE, MAX_LIST_PAGES, buildUrl, splitLabelList, toComment, trimBaseUrl } from './common.js';
 
 export function jiraApiBase(baseUrl, apiVersion) {
   const trimmed = trimBaseUrl(baseUrl);
@@ -219,26 +219,67 @@ export function createJiraSource({ config, token, fetchImpl = globalThis.fetch, 
   }
 
   async function search(jql, limit) {
-    const url = buildUrl(apiBase, '/search', {
-      jql,
-      maxResults: limit ? Math.min(limit, 100) : 50,
-      fields
-    });
+    const max = limit ? Math.min(limit, LIST_PAGE_SIZE * MAX_LIST_PAGES) : LIST_PAGE_SIZE * MAX_LIST_PAGES;
+    const issues = [];
+    let startAt = 0;
+    let nextPageToken = null;
+    let tokenPaging = false;
 
-    try {
-      return await request(url);
-    } catch (error) {
-      if (error instanceof ProviderError && error.status === 410) {
-        const fallback = buildUrl(apiBase, '/search/jql', {
-          jql,
-          maxResults: limit ? Math.min(limit, 100) : 50,
-          fields
-        });
-        return request(fallback);
+    for (let page = 0; page < MAX_LIST_PAGES && issues.length < max; page += 1) {
+      const pageSize = LIST_PAGE_SIZE;
+      const params = { jql, maxResults: pageSize, fields };
+      let payload;
+
+      if (tokenPaging) {
+        payload = await request(buildUrl(apiBase, '/search/jql', {
+          ...params,
+          nextPageToken: nextPageToken || undefined
+        }));
+      } else {
+        try {
+          payload = await request(buildUrl(apiBase, '/search', { ...params, startAt }));
+        } catch (error) {
+          if (error instanceof ProviderError && error.status === 410) {
+            // /search was retired; retry the same page on /search/jql, which pages by token.
+            tokenPaging = true;
+            page -= 1;
+            continue;
+          }
+
+          throw error;
+        }
       }
 
-      throw error;
+      const pageIssues = Array.isArray(payload?.issues)
+        ? payload.issues
+        : (Array.isArray(payload?.values) ? payload.values : []);
+
+      issues.push(...pageIssues);
+
+      if (pageIssues.length === 0) {
+        break;
+      }
+
+      if (tokenPaging) {
+        nextPageToken = payload?.nextPageToken || null;
+
+        if (!nextPageToken) {
+          break;
+        }
+
+        continue;
+      }
+
+      startAt += pageIssues.length;
+
+      const total = Number.isInteger(payload?.total) ? payload.total : null;
+
+      if (pageIssues.length < pageSize || (total !== null && startAt >= total)) {
+        break;
+      }
     }
+
+    return issues.slice(0, max);
   }
 
   return {
@@ -246,10 +287,7 @@ export function createJiraSource({ config, token, fetchImpl = globalThis.fetch, 
 
     async listIssues({ labels = [], state = null, limit = null, jql = null } = {}) {
       const query = buildJql({ jql: jql || config.jql, labels, state });
-      const payload = await search(query, limit);
-      const issues = Array.isArray(payload?.issues)
-        ? payload.issues
-        : (Array.isArray(payload?.values) ? payload.values : []);
+      const issues = await search(query, limit);
 
       return issues.map((entry) => normalizeJiraIssue(entry, { baseUrl: config.baseUrl }));
     },

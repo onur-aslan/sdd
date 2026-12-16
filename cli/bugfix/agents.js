@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
 
-import { readMetadata } from '../metadata.js';
+import { inspectMetadata } from '../metadata.js';
 import { resolveTargetPath } from '../targets.js';
 import { PreflightError } from './errors.js';
 
@@ -24,7 +24,10 @@ function metadataProvesSdd(metadata) {
   return Array.isArray(metadata.skills) && metadata.skills.includes('bug-fix');
 }
 
-export function findInstalledAgents(cwd = process.cwd()) {
+// findInstalledAgents answers "is anything installed", which must stay quiet when a record is
+// simply absent. Diagnostics collected through `report` expose the failures that would otherwise
+// look exactly like "not installed".
+export function findInstalledAgents(cwd = process.cwd(), { report = null } = {}) {
   const installed = [];
 
   for (const agentId of [...SUPPORTED_AGENT_IDS, ...UNSUPPORTED_AGENT_IDS]) {
@@ -35,13 +38,20 @@ export function findInstalledAgents(cwd = process.cwd()) {
 
       try {
         metadataPath = resolveTargetPath(agentId, scope, cwd).metadataPath;
-      } catch {
+      } catch (error) {
+        report?.push(`${agentId} (${scope}): ${error.message}`);
         continue;
       }
 
-      if (fs.existsSync(metadataPath) && metadataProvesSdd(readMetadata(metadataPath))) {
+      const inspected = inspectMetadata(metadataPath);
+
+      if (inspected.state === 'ok' && metadataProvesSdd(inspected.metadata)) {
         found = true;
         break;
+      }
+
+      if (inspected.state !== 'missing') {
+        report?.push(`${agentId} (${scope}): ${inspected.state} ${metadataPath} — ${inspected.error?.message || 'unreadable'}`);
       }
     }
 
@@ -66,15 +76,18 @@ export function detectAgent({ cwd = process.cwd(), requested = null } = {}) {
     return { id: requested, detected: false, warning: null };
   }
 
-  const installed = findInstalledAgents(cwd);
+  const report = [];
+  const installed = findInstalledAgents(cwd, { report });
   const supported = installed.filter((entry) => SUPPORTED_AGENT_IDS.includes(entry));
 
   if (supported.length === 0) {
+    const details = report.length > 0 ? ` Skipped records: ${report.join('; ')}.` : '';
+
     if (installed.includes('cursor')) {
-      throw new PreflightError('Only the Cursor target is installed, and the Cursor adapter is not supported in v1. Install claude, codex, or opencode, or pass --agent.');
+      throw new PreflightError(`Only the Cursor target is installed, and the Cursor adapter is not supported in v1. Install claude, codex, or opencode, or pass --agent.${details}`);
     }
 
-    throw new PreflightError('No supported agent installation was detected in sdd.json. Install SDD for claude, codex, or opencode, or pass --agent.');
+    throw new PreflightError(`No supported agent installation was detected in sdd.json. Install SDD for claude, codex, or opencode, or pass --agent.${details}`);
   }
 
   const warning = supported.length > 1
@@ -137,8 +150,41 @@ export function selectAgent({ installed = [], requested = null, warn = () => {} 
   return { agent: supported[0], auto: true };
 }
 
-export function buildAgentCommand(agentId, prompt, { platform = process.platform } = {}) {
-  const useStdin = platform === 'win32' || String(prompt).length > 8000;
+const POSIX_INLINE_LIMIT = 100_000;
+const WINDOWS_NATIVE_INLINE_LIMIT = 30_000;
+
+export function findNativeExecutable(command, { env = process.env, platform = process.platform, exists = fs.existsSync } = {}) {
+  if (platform !== 'win32') {
+    return null;
+  }
+
+  const searchPath = env.PATH || env.Path || '';
+  const extensions = String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const directories = searchPath.split(';').filter(Boolean);
+
+  for (const directory of directories) {
+    for (const extension of extensions) {
+      if (!/^\.(exe|com)$/i.test(extension)) {
+        continue;
+      }
+
+      const candidate = path.win32.join(directory, `${command}${extension.toLowerCase()}`);
+
+      if (exists(candidate)) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+export function buildAgentCommand(agentId, prompt, { platform = process.platform, executable = null } = {}) {
+  const text = String(prompt ?? '');
+  const limit = platform === 'win32'
+    ? (executable ? WINDOWS_NATIVE_INLINE_LIMIT : 0)
+    : POSIX_INLINE_LIMIT;
+  const useStdin = text.length > limit;
   const input = useStdin ? prompt : null;
 
   if (agentId === 'claude') {
@@ -148,7 +194,8 @@ export function buildAgentCommand(agentId, prompt, { platform = process.platform
         ? ['-p', '-', '--output-format', 'text', '--dangerously-skip-permissions']
         : ['-p', prompt, '--output-format', 'text', '--dangerously-skip-permissions'],
       stdin: input,
-      promptInArgs: !useStdin
+      promptInArgs: !useStdin,
+      executable
     };
   }
 
@@ -157,7 +204,8 @@ export function buildAgentCommand(agentId, prompt, { platform = process.platform
       command: 'codex',
       args: useStdin ? ['exec', '--full-auto', '-'] : ['exec', '--full-auto', prompt],
       stdin: input,
-      promptInArgs: !useStdin
+      promptInArgs: !useStdin,
+      executable
     };
   }
 
@@ -166,42 +214,42 @@ export function buildAgentCommand(agentId, prompt, { platform = process.platform
       command: 'opencode',
       args: useStdin ? ['run', '-'] : ['run', prompt],
       stdin: input,
-      promptInArgs: !useStdin
+      promptInArgs: !useStdin,
+      executable
     };
   }
 
   throw new PreflightError(`Unknown agent: ${agentId}`);
 }
 
-export function buildAgentInvocation(agentId, promptPath) {
-  const instruction = `Read and follow the instructions in ${promptPath} exactly.`;
-
-  if (agentId === 'claude') {
-    return {
-      command: 'claude',
-      args: ['-p', instruction, '--output-format', 'text', '--dangerously-skip-permissions']
-    };
-  }
-
-  if (agentId === 'codex') {
-    return {
-      command: 'codex',
-      args: ['exec', '--full-auto', instruction]
-    };
-  }
-
-  if (agentId === 'opencode') {
-    return {
-      command: 'opencode',
-      args: ['run', instruction]
-    };
-  }
-
-  throw new PreflightError(`Unknown agent: ${agentId}`);
+function displayArg(value) {
+  const text = String(value);
+  return /[\s"'|&<>^]/.test(text) ? `"${text.replace(/"/g, '\\"')}"` : text;
 }
 
-function spawnPortable(spawnImpl, command, args, options, platform) {
+export function describeAgentInvocation(agentId, prompt, { platform = process.platform, executable = null, promptLabel = '<prompt>' } = {}) {
+  const invocation = buildAgentCommand(agentId, prompt, { platform, executable });
+  const showPrompt = promptLabel === null;
+  const args = invocation.promptInArgs && !showPrompt
+    ? invocation.args.map((arg) => (arg === prompt ? promptLabel : arg))
+    : invocation.args;
+  const line = [invocation.command, ...args].map(displayArg).join(' ');
+
+  if (invocation.stdin === null) {
+    return line;
+  }
+
+  const note = `${line}  (prompt via stdin)`;
+
+  return showPrompt ? `${note}\n${String(prompt ?? '')}` : note;
+}
+
+function spawnPortable(spawnImpl, command, args, options, platform, executable = null) {
   if (platform === 'win32') {
+    if (executable) {
+      return spawnImpl(executable, args, options);
+    }
+
     const line = [command, ...args].map(quoteForCmd).join(' ');
     const comspec = process.env.ComSpec || 'cmd.exe';
 
@@ -246,6 +294,8 @@ export function runAgentProcess({
   args = null,
   agent = null,
   prompt = null,
+  stdin = null,
+  executable = null,
   cwd = process.cwd(),
   env = process.env,
   timeoutMs = 2 * 60 * 60_000,
@@ -254,24 +304,44 @@ export function runAgentProcess({
   signal = null,
   onOutput = null
 }) {
-  let input = null;
+  let stdinInput = stdin;
+  let spawnExecutable = executable;
 
   if (!command && agent) {
-    const invocation = buildAgentCommand(agent, prompt || '', { platform });
+    const invocation = buildAgentCommand(agent, prompt || '', { platform, executable });
     command = invocation.command;
     args = invocation.args;
-    input = invocation.stdin;
+    stdinInput = invocation.stdin;
+    spawnExecutable = invocation.executable;
   }
 
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
+    const stdoutClipped = { value: false };
+    const stderrClipped = { value: false };
     let timedOut = false;
     let cancelled = false;
     let settled = false;
     let timer = null;
     let abortListener = null;
     let child = null;
+
+    const append = (current, text, truncated) => {
+      if (truncated.value) {
+        return current;
+      }
+
+      const remaining = MAX_OUTPUT_BYTES - current.length;
+
+      if (text.length <= remaining) {
+        return current + text;
+      }
+
+      truncated.value = true;
+
+      return `${current + text.slice(0, Math.max(0, remaining))}\n...[sdd truncated the agent output at ${MAX_OUTPUT_BYTES} bytes]\n`;
+    };
 
     const finish = (result) => {
       if (settled) {
@@ -288,11 +358,18 @@ export function runAgentProcess({
         signal.removeEventListener('abort', abortListener);
       }
 
-      resolve(result);
+      // Silence here is the bug this guards: a 10 MB cut used to hide the very result the
+      // caller was told was missing, so the outcome always names the truncation.
+      resolve({
+        stdout,
+        stderr,
+        truncated: stdoutClipped.value || stderrClipped.value,
+        ...result
+      });
     };
 
     if (signal?.aborted) {
-      finish({ stdout: '', stderr: '', code: null, timedOut: false, cancelled: true, error: null });
+      finish({ code: null, cancelled: true, error: null });
       return;
     }
 
@@ -303,12 +380,14 @@ export function runAgentProcess({
         windowsHide: true,
         detached: platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe']
-      }, platform);
+      }, platform, spawnExecutable);
 
-      if (input !== null && child?.stdin) {
-        child.stdin.end(input);
-      } else {
-        child?.stdin?.end();
+      if (child?.stdin) {
+        // The agent may exit before reading the prompt (bad flags, quota errors), so
+        // stdin writes can fail with EPIPE/EOF. Without a listener that error is
+        // unhandled and it would kill the whole batch instead of blocking one issue.
+        child.stdin.on?.('error', () => {});
+        child.stdin.end(stdinInput ?? undefined);
       }
     } catch (error) {
       finish({ stdout: '', stderr: error.message, code: null, timedOut: false, cancelled, error });
@@ -317,10 +396,7 @@ export function runAgentProcess({
 
     child.stdout?.on('data', (chunk) => {
       const text = chunk.toString();
-
-      if (stdout.length < MAX_OUTPUT_BYTES) {
-        stdout += text;
-      }
+      stdout = append(stdout, text, stdoutClipped);
 
       if (typeof onOutput === 'function') {
         try {
@@ -332,10 +408,7 @@ export function runAgentProcess({
     });
     child.stderr?.on('data', (chunk) => {
       const text = chunk.toString();
-
-      if (stderr.length < MAX_OUTPUT_BYTES) {
-        stderr += text;
-      }
+      stderr = append(stderr, text, stderrClipped);
 
       if (typeof onOutput === 'function') {
         try {
@@ -347,11 +420,11 @@ export function runAgentProcess({
     });
 
     child.on('error', (error) => {
-      finish({ stdout, stderr, code: null, timedOut, cancelled, error });
+      finish({ code: null, timedOut, cancelled, error });
     });
 
     child.on('close', (code) => {
-      finish({ stdout, stderr, code, timedOut, cancelled, error: null });
+      finish({ code, timedOut, cancelled, error: null });
     });
 
     if (signal) {

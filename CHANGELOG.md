@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- The root README now recommends `npx @onuraslan/sdd@latest install latest`, which also upgrades a globally installed `sdd` CLI before installing the latest skills. The previous command, `npx @onuraslan/sdd@latest install`, still works unchanged: it copies the latest skills but leaves an existing global `sdd` install at its old version. The README documents both forms.
+
 ## [5.0.2] - 2026-12-07
 
 ### Fixed

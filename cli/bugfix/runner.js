@@ -6,7 +6,7 @@ import { parseFixBugsArgs } from './args.js';
 import { formatFixBugsHelp } from './help.js';
 import { parseDuration, resolveBugfixConfig } from './config.js';
 import { createGit, nextBranchName } from './git.js';
-import { buildIssuePrompt, promptFileName, resultFileName } from './prompt.js';
+import { buildIssuePrompt, buildPromptPreview, promptFileName, resultFileName } from './prompt.js';
 import {
   createBlockedResult,
   extractJsonObject,
@@ -16,8 +16,10 @@ import {
 } from './result.js';
 import {
   agentLabel,
-  buildAgentInvocation,
+  buildAgentCommand,
+  describeAgentInvocation,
   detectAgent,
+  findNativeExecutable,
   runAgentProcess
 } from './agents.js';
 import { createSource } from './sources/index.js';
@@ -427,13 +429,32 @@ export async function runFixBugs(options = {}) {
       throw new PreflightError('The current directory is not inside a Git repository.');
     }
 
-    const agent = config.dryRun
-      ? tryDetectAgent({ cwd, requested: config.agent, detectAgentFn })
-      : detectAgentFn({ cwd, requested: config.agent });
+    // A dry run tolerates "nothing is installed" so the preview still shows the commands it
+    // would use. An explicitly requested agent is different: a typo or an unsupported target is a
+    // real mistake and must fail the dry run instead of being previewed as if it would work.
+    let agent = null;
+
+    if (!config.dryRun) {
+      agent = detectAgentFn({ cwd, requested: config.agent });
+    } else if (config.agent) {
+      try {
+        agent = detectAgentFn({ cwd, requested: config.agent });
+      } catch (error) {
+        if (error instanceof PreflightError) {
+          throw error;
+        }
+
+        agent = null;
+      }
+    } else {
+      agent = tryDetectAgent({ cwd, requested: config.agent, detectAgentFn });
+    }
 
     if (agent?.warning) {
       progress(`[sdd] ${agent.warning}`);
     }
+
+    const agentExecutable = agent ? findNativeExecutable(agent.id, { env, platform }) : null;
 
     const resumeSummary = config.resume ? readSummary(path.resolve(cwd, config.resume)) : null;
 
@@ -495,6 +516,11 @@ export async function runFixBugs(options = {}) {
       platform,
       spawnImpl
     });
+
+    if (source?.authWarning) {
+      progress('[sdd] ' + redact(source.authWarning));
+    }
+
     const selection = await selectIssues({
       source,
       config,
@@ -535,9 +561,32 @@ export async function runFixBugs(options = {}) {
         lines.push(`  #${failure.issue.id}  ${failure.reason}`);
       }
 
-      lines.push('Prompt files:');
+      // Dry run writes nothing, so the label has to say what these paths would be.
+      lines.push('Would write prompt files:');
       for (const issue of selection.issues) {
         lines.push(`  ${relativeForDisplay(cwd, path.join(runDir, promptFileName(issue.id)))}`);
+      }
+
+      lines.push('Commands:');
+
+      if (agent) {
+        for (const issue of selection.issues) {
+          const preview = redact(buildPromptPreview({ issue, maxTurns: config.maxTurns }));
+          const command = describeAgentInvocation(agent.id, preview, {
+            platform,
+            executable: agentExecutable,
+            promptLabel: null
+          });
+
+          lines.push(`  #${issue.id}  ${command}`);
+        }
+      } else {
+        for (const agentId of ['claude', 'codex', 'opencode']) {
+          const executable = findNativeExecutable(agentId, { env, platform });
+          const command = describeAgentInvocation(agentId, '<prompt>', { platform, executable, promptLabel: '<prompt>' });
+
+          lines.push(`  ${agentId}  ${command}`);
+        }
       }
 
       if (jsonMode) {
@@ -617,13 +666,11 @@ export async function runFixBugs(options = {}) {
           writeResult(issue, result);
           progress(`      ${statusIcon(result.status)} ${result.status}`);
         } else {
-          const prompt = buildIssuePrompt({ issue, maxTurns: config.maxTurns, branch });
-          fs.writeFileSync(path.join(runDir, promptFileName(issue.id)), `${redact(prompt)}\n`, 'utf8');
+          const prompt = redact(buildIssuePrompt({ issue, maxTurns: config.maxTurns, branch }));
+          fs.writeFileSync(path.join(runDir, promptFileName(issue.id)), `${prompt}\n`, 'utf8');
           progress(`      agent: ${agentLabel(agent.id, agent.detected)}`);
 
-          const promptAbsolute = path.join(runDir, promptFileName(issue.id));
-          const promptRelative = path.relative(repositoryRoot, promptAbsolute).split(path.sep).join('/');
-          const invocation = buildAgentInvocation(agent.id, promptRelative);
+          const invocation = buildAgentCommand(agent.id, prompt, { platform, executable: agentExecutable });
           const agentOutput = createAgentOutputTracker(progress);
           const startedAtMs = Date.now();
           const heartbeat = setInterval(() => {
@@ -680,12 +727,14 @@ export async function runFixBugs(options = {}) {
             const parsed = extractJsonObject(agentResult.stdout);
 
             if (!parsed) {
+              const cause = describeAgentFailure(agentResult);
+              const suffix = cause ? ` (${cause})` : '';
               result = createBlockedResult({
                 issue,
                 maxTurns: config.maxTurns,
-                reason: 'The agent did not return a parseable bug-fix JSON object.'
+                reason: `The agent did not return a parseable bug-fix JSON object${suffix}.`
               });
-              warnings.push(`#${issue.id}: agent did not return parseable bug-fix JSON.`);
+              warnings.push(`#${issue.id}: agent did not return parseable bug-fix JSON${suffix}.`);
             } else {
               const errors = validateBugFixResult(parsed);
 
@@ -824,6 +873,10 @@ export async function runFixBugs(options = {}) {
         stderr.write(`${redact(closeSkipText)}\n`);
       }
 
+      for (const warning of warnings) {
+        stderr.write(`[sdd] ${redact(warning)}\n`);
+      }
+
       return {
         exitCode,
         output: emitted.map((result) => redact(JSON.stringify(result))).join('\n'),
@@ -858,6 +911,16 @@ export async function runFixBugs(options = {}) {
         : 'Stopped early because of --fail-fast.');
     }
 
+    // Per-issue reasons (agent exit code, invalid result, cancelled) only lived in the warnings
+    // array, which no output channel printed, so a blocked issue looked unexplained.
+    for (const warning of warnings) {
+      if (warning === 'Stopped early because of --fail-fast.') {
+        continue;
+      }
+
+      lines.push(redact(warning));
+    }
+
     return { exitCode, output: lines.join('\n'), warnings: warnings.map((entry) => redact(entry)) };
   } catch (error) {
     if (stashActive && activeGit) {
@@ -882,6 +945,28 @@ export async function runFixBugs(options = {}) {
 
     return { exitCode, output: `sdd fix-bugs: ${message}` };
   }
+}
+
+// A missing exit code or stderr used to leave "no JSON" as the only clue; naming the code, the
+// first stderr line and the truncation makes the real cause reachable.
+function describeAgentFailure(agentResult = {}) {
+  const parts = [];
+  const code = agentResult.code === null || agentResult.code === undefined ? null : Number(agentResult.code);
+
+  if (code !== null && Number.isFinite(code)) {
+    parts.push('exit code ' + code);
+  }
+
+  const stderr = String(agentResult.stderr || '').split('\n').map((line) => line.trim()).find(Boolean);
+  if (stderr) {
+    parts.push('stderr: ' + stderr.slice(0, 300));
+  }
+
+  if (agentResult.truncated) {
+    parts.push('agent output truncated at 10 MB');
+  }
+
+  return parts.join(', ');
 }
 
 function tryDetectAgent({ cwd, requested, detectAgentFn }) {
