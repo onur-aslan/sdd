@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { targets, resolveTargetPath } from '../cli/targets.js';
 import { getSkillGroups, getSkillsForGroup } from '../cli/skills.js';
+import { hasDisableModelInvocation, codexPolicyPath } from '../cli/skill-invocation.js';
 import { installSelectedSkills } from '../cli/install.js';
 import { uninstallSkills } from '../cli/uninstall.js';
 import { buildWorkflowContent, getWorkflowTypes, writeWorkflow } from '../cli/workflows.js';
@@ -26,6 +27,83 @@ test('supported targets are Claude Code, Cursor, Codex, and OpenCode', () => {
 test('skill groups cover sdd and vibecoding only', () => {
   const groups = getSkillGroups();
   assert.deepEqual(Object.keys(groups).sort(), ['sdd', 'vibecoding']);
+});
+
+test('only a real frontmatter flag marks a skill manual-only', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-frontmatter-'));
+  const write = (skillName, content) => {
+    fs.mkdirSync(path.join(tempRoot, skillName), { recursive: true });
+    fs.writeFileSync(path.join(tempRoot, skillName, 'SKILL.md'), content, 'utf8');
+    return path.join(tempRoot, skillName);
+  };
+
+  const manual = write('manual', [
+    '---',
+    'name: manual',
+    'disable-model-invocation: True  ',
+    '---',
+    '',
+    'Body.'
+  ].join('\r\n'));
+  const explicitFalse = write('automatic', '---\ndisable-model-invocation: false\n---\nBody.\n');
+  const bodyMention = write('body-mention', '# body-mention\n\nSet disable-model-invocation: true to keep it manual.\n');
+  const lateFence = write('late-fence', '# late-fence\n---\ndisable-model-invocation: true\n---\n');
+  const noSkillFile = path.join(tempRoot, 'empty');
+  fs.mkdirSync(noSkillFile, { recursive: true });
+
+  assert.equal(hasDisableModelInvocation(manual), true);
+  assert.equal(hasDisableModelInvocation(explicitFalse), false);
+  assert.equal(hasDisableModelInvocation(bodyMention), false);
+  assert.equal(hasDisableModelInvocation(lateFence), false);
+  assert.equal(hasDisableModelInvocation(noSkillFile), false);
+});
+
+test('a Codex install writes an explicit-invocation policy beside every manual-only skill', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-codex-policy-'));
+  const skillsRoot = path.join(tempRoot, '.agents', 'skills');
+
+  const result = await installSelectedSkills({
+    targetId: 'codex',
+    plugins: Object.keys(getSkillGroups()),
+    scope: 'project',
+    cwd: tempRoot,
+    version: '5.0.2'
+  });
+
+  const installedSkills = [...getSkillsForGroup('sdd'), ...getSkillsForGroup('vibecoding')];
+  const manualSkills = installedSkills.filter(
+    (skillName) => hasDisableModelInvocation(path.join(skillsRoot, skillName))
+  );
+
+  // Every skill this package ships is manual-only, so the policy has to reach all of them,
+  // including the one whose frontmatter value carries trailing whitespace.
+  assert.deepEqual(manualSkills.sort(), [...installedSkills].sort());
+  assert.equal(result.codexPolicyFiles, manualSkills.length);
+
+  for (const skillName of manualSkills) {
+    const policy = fs.readFileSync(codexPolicyPath(path.join(skillsRoot, skillName)), 'utf8');
+    assert.match(policy, /allow_implicit_invocation:\s*false/);
+  }
+});
+
+test('uninstalling Codex takes the generated policy files with it', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-codex-policy-clean-'));
+
+  await installSelectedSkills({
+    targetId: 'codex',
+    plugins: ['sdd'],
+    scope: 'project',
+    cwd: tempRoot,
+    version: '5.0.2'
+  });
+
+  const bugFixPolicy = codexPolicyPath(path.join(tempRoot, '.agents', 'skills', 'bug-fix'));
+  assert.ok(fs.existsSync(bugFixPolicy));
+
+  await uninstallSkills({ targetIds: ['codex'], scope: 'project', cwd: tempRoot });
+
+  assert.ok(!fs.existsSync(bugFixPolicy));
+  assert.ok(!fs.existsSync(path.join(tempRoot, '.agents', 'skills')));
 });
 
 test('OpenCode uses the global config directory for user-scoped installs', () => {

@@ -10,6 +10,7 @@ import { askInteractiveInstall } from './prompts.js';
 import { askWorkflowSelection, writeWorkflow } from './workflows.js';
 import { resolveTargetPath, targets } from './targets.js';
 import { formatFixBugsHelp, runFixBugs } from './bugfix/index.js';
+import { inspectMetadata } from './metadata.js';
 
 const packageJsonPath = fileURLToPath(new URL('../package.json', import.meta.url));
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
@@ -48,6 +49,9 @@ function formatInstallResult(result) {
   }
   if (legacyCodexSkills.length > 0) {
     notes.push(`Removed ${legacyCodexSkills.length} skill(s) from the pre-4.0.0 .codex/skills directory.`);
+  }
+  if (result.codexPolicyFiles > 0) {
+    notes.push(`Wrote ${result.codexPolicyFiles} explicit-invocation policy file(s) for Codex.`);
   }
 
   return [summary, ...notes].join(' ');
@@ -210,13 +214,16 @@ export async function run(argv = process.argv.slice(2), { installLatest = instal
           continue;
         }
 
-        let plugins = [];
+        const inspected = inspectMetadata(metadataPath);
 
-        try {
-          plugins = JSON.parse(fs.readFileSync(metadataPath, 'utf8')).plugins || [];
-        } catch {
-          plugins = [];
+        if (inspected.state !== 'ok') {
+          // A corrupt or unreadable record is an installation that cannot be understood, not one
+          // without plugins; the reason has to survive into the listing.
+          installs.push(`${targetScope}: ${inspected.state} ${relativeForDisplay(process.cwd(), metadataPath)} (${inspected.error?.message || 'unreadable'})`);
+          continue;
         }
+
+        const plugins = Array.isArray(inspected.metadata.plugins) ? inspected.metadata.plugins : [];
 
         if (plugins.length === 0) {
           installs.push(`${targetScope}: unknown plugin selection`);

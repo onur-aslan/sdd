@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { writeMcpConfig } from './mcp.js';
 import { findLegacyCodexInstall, knownSkillNames, readMetadata, removeSkillDirectories, writeMetadata } from './metadata.js';
+import { hasDisableModelInvocation, writeCodexInvocationPolicy } from './skill-invocation.js';
 import { getSkillGroups, getSkillsForGroup } from './skills.js';
 import { resolveTargetPath } from './targets.js';
 
@@ -51,6 +52,7 @@ export async function installSelectedSkills({
   ensureDirectory(target.installRoot);
   const legacyCodexSkills = cleanupLegacyCodexInstall(target);
   let installedCount = 0;
+  let codexPolicyFiles = 0;
   const selectedSkills = new Set();
 
   for (const pluginId of consistentPlugins) {
@@ -89,6 +91,13 @@ export async function installSelectedSkills({
 
       fs.cpSync(source, destination, { recursive: true, force: true });
       installedCount += 1;
+
+      // Codex keeps explicit-invocation policy beside the skill instead of in its frontmatter,
+      // and a replace above removes whatever the previous run generated there.
+      if (target.id === 'codex' && hasDisableModelInvocation(destination)) {
+        writeCodexInvocationPolicy(destination);
+        codexPolicyFiles += 1;
+      }
     }
   }
 
@@ -109,6 +118,7 @@ export async function installSelectedSkills({
 
   return {
     installedCount,
+    codexPolicyFiles,
     removedSkills,
     legacyCodexSkills,
     targetId,
