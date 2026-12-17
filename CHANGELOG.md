@@ -4,10 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.1.0] - 2026-12-17
+
+### Removed
+- `sdd workflow` and the `docs/workflow.md` checklist it generated. The one-shot `sdd-developer` pipeline already runs implement → review and fix → per-story E2E verification in a single command, so the generated file no longer described a multi-step process. Features start with `/deep-spec` and are built with `/sdd-developer`; bugs are fixed with `/bug-fix`, or in bulk with `sdd fix-bugs`.
 
 ### Changed
 - The root README now recommends `npx @onuraslan/sdd@latest install latest`, which also upgrades a globally installed `sdd` CLI before installing the latest skills. The previous command, `npx @onuraslan/sdd@latest install`, still works unchanged: it copies the latest skills but leaves an existing global `sdd` install at its old version. The README documents both forms.
+- Restructured the root README around the two entry points: the hero states the outcome and the install command, a real `deep-spec` question with ASCII wireframes shows what the interview looks like, the package is compared with Spec Kit, OpenSpec, and Kiro, the skills are grouped by task type instead of pointing at a generated workflow file, and the `/ask-first` approval flow is documented with a diagram in the vibecoding section.
 
 ## [5.0.2] - 2026-12-07
 

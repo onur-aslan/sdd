@@ -1,3 +1,7 @@
 __pycache__/
 *.py[cod]
 .playwright-mcp/
+
+# Product website — lives outside the repo tree; only the built site is
+# published to the gh-pages branch (never merged into the default branch).
+website/
