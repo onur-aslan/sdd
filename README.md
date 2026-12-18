@@ -13,6 +13,15 @@ against the acceptance criteria instead of a chat transcript.
 
 ---
 
+## See it in action
+
+A real coding-agent session — `deep-spec` turning an idea into a reviewable spec and a working
+landing page — recorded in the terminal and replayed at 3× speed.
+
+![Recorded terminal session of the SDD agent at work](assets/hero-terminal.gif)
+
+---
+
 ## Try it in two commands
 
 ```bash
