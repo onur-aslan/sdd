@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 200" role="img" aria-labelledby="af-title">
+  <title id="af-title">ask-first approval flow: restate, explain, wait for approval, run approved plan, verify; revise on change</title>
+  <defs>
+    <marker id="af-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <!-- top branch: plan must change -> revise (Wait back to Explain) -->
+    <path d="M532,40 L532,18 L322,18 L322,34" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#af-arrow)"/>
+    <text x="427" y="12" font-size="11" fill="#b4532a" text-anchor="middle">plan must change &#8594; revise</text>
+
+    <rect x="20" y="40" width="185" height="80" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="34" y="74" font-size="14" font-weight="700" fill="#1f2328">Restate</text>
+    <text x="34" y="96" font-size="10.5" fill="#57606a">what it understood</text>
+    <line x1="205" y1="80" x2="228" y2="80" stroke="#57606a" stroke-width="2" marker-end="url(#af-arrow)"/>
+
+    <rect x="230" y="40" width="185" height="80" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="244" y="74" font-size="14" font-weight="700" fill="#1f2328">Explain</text>
+    <text x="244" y="96" font-size="10.5" fill="#57606a">exactly what it will do</text>
+    <line x1="415" y1="80" x2="438" y2="80" stroke="#57606a" stroke-width="2" marker-end="url(#af-arrow)"/>
+
+    <rect x="440" y="40" width="185" height="80" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="454" y="74" font-size="14" font-weight="700" fill="#1f2328">Wait approval</text>
+    <text x="454" y="96" font-size="10.5" fill="#b4532a" font-weight="600">human gate</text>
+    <line x1="625" y1="80" x2="648" y2="80" stroke="#57606a" stroke-width="2" marker-end="url(#af-arrow)"/>
+
+    <rect x="650" y="40" width="185" height="80" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="664" y="74" font-size="14" font-weight="700" fill="#1f2328">Run approved</text>
+    <text x="664" y="96" font-size="10.5" fill="#57606a">only the approved plan</text>
+    <line x1="835" y1="80" x2="858" y2="80" stroke="#57606a" stroke-width="2" marker-end="url(#af-arrow)"/>
+
+    <rect x="860" y="40" width="185" height="80" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="874" y="74" font-size="14" font-weight="700" fill="#1f2328">Verify</text>
+    <text x="874" y="96" font-size="10.5" fill="#0e7c8a" font-weight="600">against the plan</text>
+
+    <!-- loop back: next step (Verify back to Restate) -->
+    <path d="M952,120 L952,168 L112,168 L112,126" fill="none" stroke="#57606a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#af-arrow)"/>
+    <text x="532" y="162" font-size="11" fill="#57606a" text-anchor="middle">next step</text>
+  </g>
+</svg>

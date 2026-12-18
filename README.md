@@ -45,6 +45,8 @@ implements.
 
 ## What it does
 
+![SDD pipeline: Ask, Build, Fix, Discover](assets/pipeline.svg)
+
 | Stage | Skill | What you get |
 | --- | --- | --- |
 | **Ask** | `deep-spec` | An interview-driven `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
@@ -53,6 +55,8 @@ implements.
 | **Discover** | `load-project-features` | Reverse-engineers specs for the features already in your codebase |
 
 ### 1. Ask — the interview is the product
+
+![deep-spec zoom levels: L5 Domain to L1 Line](assets/deep-spec-tour.svg)
 
 `deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
 L2:Function → L1:Line), offers options with a recommendation, and exposes assumptions you had not
@@ -123,12 +127,16 @@ touched until you ask for it.
 
 ### 2. Build — the agent works, then checks its own work
 
+![sdd-developer one-shot pipeline: baseline, implement, review and fix, per-story E2E verification](assets/build-pipeline.svg)
+
 `sdd-developer` reads the spec and runs the whole pipeline autonomously: baseline checks,
 implementation, review and fix, then per-story E2E verification. `feature-tdd` runs the same pipeline
 per task over a `feature.md` breakdown using Red-Green TDD. Pass `--no-verify` to skip E2E
 verification, or `--max-turns` to cap the run.
 
 ### 3. Fix — bugs come back with evidence
+
+![bug-fix bounded loop: reproduce, diagnose, fix, verify, commit](assets/bugfix-loop.svg)
 
 `bug-fix` reproduces the bug, diagnoses it, and only commits a fix that survived verification. It
 also runs in batch across your issue tracker — see
@@ -395,6 +403,8 @@ artifact cleanup.
 | `git-cleanup-playwright-artifacts` | `/git-cleanup-playwright-artifacts` | Clean up Playwright screenshots and test artifacts |
 
 ### ask-first
+
+![ask-first approval flow](assets/ask-first.svg)
 
 `/ask-first` is a persistent session mode — once enabled it stays on until you disable it
 (`stop askfirst` or `normal mode`). While it is active, no file is touched and no state-changing

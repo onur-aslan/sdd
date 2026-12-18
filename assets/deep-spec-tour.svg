@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 170" role="img" aria-labelledby="ds-title">
+  <title id="ds-title">deep-spec zoom levels: L5 Domain to L1 Line, one question at a time</title>
+  <defs>
+    <marker id="ds-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <rect x="20" y="40" width="185" height="90" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="34" y="76" font-size="14" font-weight="700" fill="#1f2328">L5 · Domain</text>
+    <text x="34" y="98" font-size="10.5" fill="#57606a">product &amp; audience</text>
+    <line x1="205" y1="85" x2="228" y2="85" stroke="#57606a" stroke-width="2" marker-end="url(#ds-arrow)"/>
+
+    <rect x="230" y="40" width="185" height="90" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="244" y="76" font-size="14" font-weight="700" fill="#1f2328">L4 · System</text>
+    <text x="244" y="98" font-size="10.5" fill="#57606a">architecture &amp; model</text>
+    <line x1="415" y1="85" x2="438" y2="85" stroke="#57606a" stroke-width="2" marker-end="url(#ds-arrow)"/>
+
+    <rect x="440" y="40" width="185" height="90" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="454" y="76" font-size="14" font-weight="700" fill="#1f2328">L3 · Component</text>
+    <text x="454" y="98" font-size="10.5" fill="#57606a">structure &amp; data</text>
+    <line x1="625" y1="85" x2="648" y2="85" stroke="#57606a" stroke-width="2" marker-end="url(#ds-arrow)"/>
+
+    <rect x="650" y="40" width="185" height="90" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="664" y="76" font-size="14" font-weight="700" fill="#1f2328">L2 · Function</text>
+    <text x="664" y="98" font-size="10.5" fill="#57606a">behavior &amp; logic</text>
+    <line x1="835" y1="85" x2="858" y2="85" stroke="#57606a" stroke-width="2" marker-end="url(#ds-arrow)"/>
+
+    <rect x="860" y="40" width="185" height="90" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="874" y="76" font-size="14" font-weight="700" fill="#1f2328">L1 · Line</text>
+    <text x="874" y="98" font-size="10.5" fill="#57606a">implementation detail</text>
+  </g>
+</svg>
