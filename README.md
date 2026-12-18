@@ -45,14 +45,18 @@ implements.
 
 ## What it does
 
-![SDD pipeline: Ask, Build, Fix, Discover](assets/pipeline.svg)
+![SDD pipeline: Ask, Build, Fix](assets/pipeline.svg)
 
 | Stage | Skill | What you get |
 | --- | --- | --- |
 | **Ask** | `deep-spec` | An interview-driven `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` · `feature-tdd` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` · `sdd fix-bugs` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
-| **Discover** | `load-project-features` | Reverse-engineers specs for the features already in your codebase |
+
+The **Build** stage has two entry points: `sdd-developer` (the default, one-shot pipeline) for
+small-to-medium specs, or `spec-to-task` → `feature-tdd` when the scope is large enough to need
+per-task decomposition. As model attention grows, `sdd-developer` alone stays sufficient; enable
+autocompact for long runs.
 
 ### 1. Ask — the interview is the product
 
@@ -60,10 +64,12 @@ implements.
 
 `deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
 L2:Function → L1:Line), offers options with a recommendation, and exposes assumptions you had not
-made yet. A real question from a real session — every option arrives with a wireframe:
+made yet. **L5 and L4 are the critical levels** — the recommended home for the interview; descend
+to L3–L1 only when a weaker model needs finer-grained steps. A real question from a real session —
+every option arrives with a wireframe:
 
 ```text
-🎯 Tour 1 (L5: Domain) — Question 1
+g�?� Tour 1 (L5: Domain) — Question 1
 
 When a visitor first arrives, what should the primary experience and action be?
 
@@ -127,12 +133,20 @@ touched until you ask for it.
 
 ### 2. Build — the agent works, then checks its own work
 
-![sdd-developer one-shot pipeline: baseline, implement, review and fix, per-story E2E verification](assets/build-pipeline.svg)
+![Build: two branches — sdd-developer (default, one-shot) or spec-to-task → feature-tdd for large scope](assets/build-pipeline.svg)
 
-`sdd-developer` reads the spec and runs the whole pipeline autonomously: baseline checks,
-implementation, review and fix, then per-story E2E verification. `feature-tdd` runs the same pipeline
-per task over a `feature.md` breakdown using Red-Green TDD. Pass `--no-verify` to skip E2E
-verification, or `--max-turns` to cap the run.
+Build runs through **two separate flows** — choose by scope:
+
+- **Default & preferred — `sdd-developer`:** reads `spec.md` and runs the whole pipeline in one
+  shot: baseline checks → implement → review and fix → per-story E2E verification.
+- **Large scope — `spec-to-task` then `feature-tdd`:** split the spec into tasks first
+  (`/spec-to-task`), then run the same pipeline per task with Chicago TDD (Red-Green).
+
+The split is by scope, not by preference: small-to-medium specs go straight to `sdd-developer`;
+only genuinely large scope goes through `spec-to-task` + `feature-tdd`. As a model's attention
+span grows, `sdd-developer` alone stays sufficient, so it remains the recommended entry point.
+**Enable autocompact** for long runs. Pass `--no-verify` to skip E2E verification, or
+`--max-turns` to cap the run.
 
 ### 3. Fix — bugs come back with evidence
 
@@ -168,7 +182,7 @@ you can replay step by step, in English or in the original Turkish.
 | How the spec appears | **Interview** (`deep-spec`) | Command + templates | Command + templates | IDE generates drafts |
 | Verification after build | **Per-story E2E verification** in one-shot pipeline | `converge` step you run | Archive step | In-IDE property checks |
 | Bug workflow | **Bounded fix-and-verify loop + batch fix from a tracker with a local UI** | Bug-fix extension | — | Bug analysis in IDE |
-| Agents | Claude Code, Codex, Cursor, OpenCode | 40+ | 30+ | Kiro only |
+| Agents | any via skills.sh | 40+ | 30+ | Kiro only |
 | Cost | MIT, free | MIT, free | MIT, free | Free tier, paid plans |
 
 Different emphasis, not a universal answer: if you want the canonical multi-file spec ritual with the
@@ -310,11 +324,12 @@ Two entry points, chosen by what you are about to do.
 ```
 /deep-spec        interview you into docs/sdd/features/<feature>/spec.md
 /sdd-developer    one-shot: implement → review and fix → per-story E2E verification
+/spec-to-task     split a large spec into tasks (feature.md)
+/feature-tdd      run the pipeline per task with Chicago TDD (Red-Green)
 ```
 
-`sdd-developer` reads `spec.md` by default, or the path you pass. For a large spec, split it into
-tasks first with `/spec-to-task`, then run `/feature-tdd` to apply the same pipeline per task with
-Chicago TDD. Pass `--no-verify` to skip E2E verification.
+`sdd-developer` reads `spec.md` by default, or the path you pass. For a large spec, use the
+`spec-to-task` → `feature-tdd` pair above. Pass `--no-verify` to skip E2E verification.
 
 ### Bug fix
 
@@ -348,23 +363,10 @@ GITHUB_TOKEN=... sdd fix-bugs --source github --repo acme/app --label bug --outp
 sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
 ```
 
-A dry run shows exactly what would happen — the branch, the prompt file for each issue, and the agent
-command that will run:
+![sdd fix-bugs batch flow: select, fetch+branch, then per issue prompt → agent → commit, looping to the next issue, then summary.json](assets/fix-bugs-flow.svg)
 
-```text
-→ git fetch origin main
-Dry run: no branch is created, no agent runs, and nothing is committed.
-Source: github
-Base: origin/main
-Branch: sdd/bugfix-YYYYMMDD-HHmm
-Agent: claude
-Issues:
-  #9001  `fix-bugs --dry-run` should show the issue URL
-Would write prompt files:
-  .sdd/bugfix-runs/YYYYMMDD-HHmm/9001.prompt.md
-Commands:
-  #9001  claude -p "/bug-fix 10 --output json — GitHub issue #9001: ..."
-```
+A dry run shows exactly what would happen — the branch, the prompt file for each issue, and the
+agent command that will run.
 
 The UI detects the repository/project from `origin`, loads issues automatically once auth is ready,
 and keeps filters, branch, agent, and safety options under **Advanced settings**. Preview a dry run or
@@ -408,28 +410,7 @@ artifact cleanup.
 
 `/ask-first` is a persistent session mode — once enabled it stays on until you disable it
 (`stop askfirst` or `normal mode`). While it is active, no file is touched and no state-changing
-command runs until you approve the plan:
-
-```text
-/ask-first                    enable once; stays on for the session
-   │
-   ▼   before every state-changing step
-   ┌──────────────────────────────────────────────┐
-   │ 1  restate what you understood               │
-   │ 2  explain exactly what will be done         │
-   │ 3  surface assumptions and open questions    │
-   │ 4  wait for your approval                    │
-   └──────────────────────────────────────────────┘
-        │ approved              │ the plan must change
-        ▼                       ▼
-   run only the          stop, explain what changed,
-   approved plan         restate the full plan,
-        │                wait for re-approval
-        ▼
-   verify against the approved plan: tests, build,
-   logs, Playwright. Fix inside the plan or ask
-   for re-approval.
-```
+command runs until you approve the plan.
 
 Nothing outside the last approved plan is executed, and success is never claimed without
 verification.
