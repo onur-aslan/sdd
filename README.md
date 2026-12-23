@@ -402,7 +402,7 @@ artifact cleanup.
 | --- | --- | --- |
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
 | `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
-| `merge` | `/merge <source-branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time |
+| `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time |
 | `git-cleanup-playwright-artifacts` | `/git-cleanup-playwright-artifacts` | Clean up Playwright screenshots and test artifacts |
 
 ### ask-first
@@ -420,7 +420,9 @@ verification.
 
 ![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time](assets/merge-flow.svg)
 
-`/merge <source-branch> [target-branch]` never touches the target: the merge is dry-run first,
+`/merge <branch> [target-branch]` never touches the target: with a single branch argument the
+current branch is the source and that argument is the target; with two, they are source then
+target. The merge is dry-run first,
 then built on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from
 the target, so landing it later is a fast-forward you control.
 
