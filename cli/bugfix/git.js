@@ -158,6 +158,18 @@ export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = nul
     return result;
   };
 
+  // Git reports the reason on stderr; a thrown PreflightError with only the operation name
+  // leaves the caller guessing why the branch command failed.
+  const gitDetail = (result) => {
+    if (result?.error) {
+      return `: ${result.error.message}`;
+    }
+
+    const firstLine = result?.stderr ? result.stderr.trim().split('\n').find(Boolean) : null;
+
+    return firstLine ? `: ${firstLine}`.slice(0, 400) : '';
+  };
+
   return {
     cwd,
     run: attempt,
@@ -332,7 +344,9 @@ export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = nul
         return true;
       }
 
-      throw new PreflightError(`Unable to create branch ${name} from ${startRef}`);
+      // Both fallbacks failed, so the reason for the second attempt is the useful one: the first
+      // usually just means this Git predates `git switch`.
+      throw new PreflightError(`Unable to create branch ${name} from ${startRef}${gitDetail(checkedOut)}`);
     },
 
     switchCreate(name, startRef) {
@@ -352,7 +366,7 @@ export function createGit({ cwd = process.cwd(), run = null, spawnSyncImpl = nul
         return true;
       }
 
-      throw new PreflightError(`Unable to switch to branch ${name}`);
+      throw new PreflightError(`Unable to switch to branch ${name}${gitDetail(checkedOut)}`);
     },
 
     push(branch) {

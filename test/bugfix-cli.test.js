@@ -247,3 +247,119 @@ test('createSource fails clearly when neither a token nor CLI auth is available'
     /GitHub CLI \(gh\) is not authenticated/
   );
 });
+
+test('checkCliAuth separates a broken check from a logged-out session', async () => {
+  const broken = await checkCliAuth({
+    source: 'github',
+    config: { baseUrl: 'https://github.com' },
+    env: {},
+    spawnImpl: fakeSpawn({
+      error: Object.assign(new Error('spawn gh EACCES'), { code: 'EACCES' })
+    })
+  });
+
+  assert.equal(broken.installed, true);
+  assert.equal(broken.authenticated, false);
+  assert.equal(broken.checkFailed, true);
+  assert.match(broken.message, /Could not check gh auth status: spawn gh EACCES/);
+  assert.doesNotMatch(broken.message, /not authenticated/);
+
+  const timedOut = await checkCliAuth({
+    source: 'gitlab',
+    config: { baseUrl: 'https://gitlab.com' },
+    env: {},
+    spawnImpl: fakeSpawn({ error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }) })
+  });
+
+  assert.equal(timedOut.checkFailed, true);
+  assert.match(timedOut.message, /Could not check glab auth status/);
+});
+
+test('createCliFetch reports CLI failures as provider errors instead of a fake 401', async () => {
+  const githubFetch = createCliFetch({
+    source: 'github',
+    config: { baseUrl: 'https://github.com' },
+    env: {},
+    runCliImpl: async () => ({ code: 1, stdout: '', stderr: 'network is unreachable', timedOut: true })
+  });
+
+  await assert.rejects(
+    githubFetch('https://api.github.com/repos/acme/app/issues'),
+    (error) => {
+      assert.equal(error.name, 'ProviderError');
+      assert.match(error.message, /network is unreachable/);
+      assert.equal(error.retryable, true);
+      return true;
+    }
+  );
+
+  const quietFailure = createCliFetch({
+    source: 'github',
+    config: { baseUrl: 'https://github.com' },
+    env: {},
+    runCliImpl: async () => ({ code: 1, stdout: '', stderr: '', timedOut: false })
+  });
+
+  await assert.rejects(
+    quietFailure('https://api.github.com/repos/acme/app/issues'),
+    (error) => {
+      assert.equal(error.name, 'ProviderError');
+      assert.equal(error.retryable, false);
+      return true;
+    }
+  );
+});
+
+test('createSource surfaces the reason the provider CLI was not used', () => {
+  const checked = createSource({
+    config: githubConfig(),
+    env: { GITHUB_TOKEN: 'secret' },
+    fetchImpl: globalThis.fetch,
+    cliAuthFn: () => ({
+      supported: true,
+      command: 'gh',
+      host: 'github.com',
+      installed: true,
+      authenticated: false,
+      checkFailed: true,
+      message: 'Could not check gh auth status: EACCES'
+    })
+  });
+
+  assert.match(checked.authWarning, /Could not use the GitHub CLI .gh.: Could not check gh auth status: EACCES/);
+  assert.match(checked.authWarning, /Using GITHUB_TOKEN/);
+
+  const loggedOut = createSource({
+    config: githubConfig(),
+    env: { GITHUB_TOKEN: 'secret' },
+    fetchImpl: globalThis.fetch,
+    cliAuthFn: () => ({
+      supported: true,
+      command: 'gh',
+      host: 'github.com',
+      installed: true,
+      authenticated: false,
+      message: 'not logged in'
+    })
+  });
+
+  assert.match(loggedOut.authWarning, /was not used: not logged in/);
+  assert.match(loggedOut.authWarning, /Using GITHUB_TOKEN/);
+
+  const authenticated = createSource({
+    config: githubConfig(),
+    env: {},
+    fetchImpl: globalThis.fetch,
+    cliAuthFn: () => ({
+      supported: true,
+      command: 'gh',
+      host: 'github.com',
+      installed: true,
+      authenticated: true,
+      message: null
+    }),
+    cliFetchFactory: () => async () => jsonResponse([])
+  });
+
+  assert.equal(authenticated.authWarning, null);
+});

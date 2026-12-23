@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 270" role="img" aria-labelledby="bp-title">
+  <title id="bp-title">Build has two branches: sdd-developer (default, one-shot) or, for large scope, spec-to-task then feature-tdd per task</title>
+  <defs>
+    <marker id="bp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1068" height="268" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <!-- fork -->
+    <rect x="20" y="110" width="120" height="50" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="2"/>
+    <text x="80" y="140" font-size="13" font-weight="600" fill="#1f2328" text-anchor="middle">scope?</text>
+
+    <!-- upper branch: sdd-developer (default) -->
+    <path d="M140,135 C165,135 165,75 188,75" fill="none" stroke="#0e7c8a" stroke-width="2" marker-end="url(#bp-arrow)"/>
+    <rect x="190" y="40" width="200" height="70" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2.5"/>
+    <text x="205" y="70" font-size="14" font-weight="700" fill="#1f2328">sdd-developer</text>
+    <text x="205" y="92" font-size="11" fill="#0e7c8a" font-weight="600">one-shot &#183; default</text>
+    <line x1="390" y1="75" x2="438" y2="75" stroke="#57606a" stroke-width="2" marker-end="url(#bp-arrow)"/>
+    <rect x="440" y="40" width="600" height="70" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="2"/>
+    <text x="455" y="70" font-size="12" fill="#1f2328">baseline &#8594; implement &#8594; review &amp; fix</text>
+    <text x="455" y="92" font-size="12" fill="#0e7c8a" font-weight="600">&#8594; per-story E2E verification</text>
+
+    <!-- lower branch: spec-to-task -> feature-tdd (large scope) -->
+    <path d="M140,135 C165,135 165,195 188,195" fill="none" stroke="#b4532a" stroke-width="2" marker-end="url(#bp-arrow)"/>
+    <rect x="190" y="160" width="170" height="70" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2.5"/>
+    <text x="205" y="190" font-size="14" font-weight="700" fill="#1f2328">spec-to-task</text>
+    <text x="205" y="212" font-size="11" fill="#57606a">split into tasks</text>
+    <line x1="360" y1="195" x2="398" y2="195" stroke="#57606a" stroke-width="2" marker-end="url(#bp-arrow)"/>
+    <rect x="400" y="160" width="170" height="70" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2.5"/>
+    <text x="415" y="190" font-size="14" font-weight="700" fill="#1f2328">feature-tdd</text>
+    <text x="415" y="212" font-size="11" fill="#57606a">per-task Red-Green</text>
+    <line x1="570" y1="195" x2="608" y2="195" stroke="#57606a" stroke-width="2" marker-end="url(#bp-arrow)"/>
+    <rect x="610" y="160" width="430" height="70" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="2"/>
+    <text x="625" y="190" font-size="12" fill="#1f2328">same pipeline, run per task</text>
+    <text x="625" y="212" font-size="12" fill="#b4532a" font-weight="600">(Chicago TDD)</text>
+  </g>
+</svg>

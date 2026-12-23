@@ -44,50 +44,45 @@ function unsupportedResult() {
 }
 
 function authResult(details, result) {
+  const base = {
+    supported: true,
+    command: details.command,
+    host: details.host,
+    label: details.label,
+    installed: true,
+    authenticated: false
+  };
+
   if (result.error?.code === 'ENOENT') {
     return {
-      supported: true,
-      command: details.command,
-      host: details.host,
-      label: details.label,
+      ...base,
       installed: false,
-      authenticated: false,
       message: `${details.label} (${details.command}) is not installed.`
     };
   }
 
+  // A spawn or timeout failure is not the same as a logged-out session: reporting it as
+  // "not authenticated" sends the user to `gh auth login` while the real fault persists.
   if (result.error) {
     return {
-      supported: true,
-      command: details.command,
-      host: details.host,
-      label: details.label,
-      installed: true,
-      authenticated: false,
-      message: cliErrorMessage(result)
+      ...base,
+      checkFailed: true,
+      message: `Could not check ${details.command} auth status: ${result.error.message}`
     };
   }
 
   if (result.timedOut) {
     return {
-      supported: true,
-      command: details.command,
-      host: details.host,
-      label: details.label,
-      installed: true,
-      authenticated: false,
-      message: `${details.command} auth status timed out.`
+      ...base,
+      checkFailed: true,
+      message: `Checking ${details.command} auth status timed out.`
     };
   }
 
   const authenticated = result.code === 0;
 
   return {
-    supported: true,
-    command: details.command,
-    host: details.host,
-    label: details.label,
-    installed: true,
+    ...base,
     authenticated,
     message: authenticated ? null : cliErrorMessage(result)
   };

@@ -1,6 +1,6 @@
 import { requestJson } from '../http.js';
 import { PreflightError } from '../errors.js';
-import { buildUrl, splitLabelList, toComment, trimBaseUrl } from './common.js';
+import { LIST_PAGE_SIZE, MAX_LIST_PAGES, buildUrl, splitLabelList, toComment, trimBaseUrl } from './common.js';
 
 export function gitlabApiBase(baseUrl = 'https://gitlab.com') {
   const trimmed = trimBaseUrl(baseUrl);
@@ -119,19 +119,37 @@ export function createGitlabSource({ config, token, fetchImpl = globalThis.fetch
 
     async listIssues({ labels = [], state = null, limit = null } = {}) {
       const normalizedState = normalizeState(state) || 'opened';
-      const url = buildUrl(apiBase, `/projects/${projectId}/issues`, {
-        labels: splitLabelList(labels).join(','),
-        // GitLab only accepts "opened" or "closed"; omitting state returns all.
-        state: normalizedState === 'all' ? undefined : normalizedState,
-        per_page: limit ? Math.min(limit, 100) : 100
-      });
-      const payload = await request(url);
+      const max = limit ? Math.min(limit, LIST_PAGE_SIZE * MAX_LIST_PAGES) : LIST_PAGE_SIZE * MAX_LIST_PAGES;
+      const issues = [];
 
-      if (!Array.isArray(payload)) {
-        return [];
+      for (let page = 1; page <= MAX_LIST_PAGES && issues.length < max; page += 1) {
+        const url = buildUrl(apiBase, `/projects/${projectId}/issues`, {
+          labels: splitLabelList(labels).join(','),
+          // GitLab only accepts "opened" or "closed"; omitting state returns all.
+          state: normalizedState === 'all' ? undefined : normalizedState,
+          per_page: LIST_PAGE_SIZE,
+          page
+        });
+        const payload = await request(url);
+
+        if (!Array.isArray(payload) || payload.length === 0) {
+          break;
+        }
+
+        for (const entry of payload) {
+          if (issues.length >= max) {
+            break;
+          }
+
+          issues.push(normalizeGitlabIssue(entry, { baseUrl: config.baseUrl }));
+        }
+
+        if (issues.length >= max || payload.length < LIST_PAGE_SIZE) {
+          break;
+        }
       }
 
-      return payload.map((entry) => normalizeGitlabIssue(entry, { baseUrl: config.baseUrl }));
+      return issues.slice(0, max);
     },
 
     async listFilterOptions() {

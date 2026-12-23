@@ -1,7 +1,7 @@
 ---
 name: merge
 description: Merge a branch into a reviewable integration branch off the target — merge directly when nothing diverged, and when commits landed in between, dry-run the merge, auto-resolve the riskless conflicts, decide the risky ones with the user one at a time, then build the approved merge on the branch. The target is left untouched for review.
-argument-hint: "<source-branch> [target-branch] [--lang <language>]"
+argument-hint: "<branch> [target-branch] [--lang <language>]"
 disable-model-invocation: true
 ---
 
@@ -11,9 +11,11 @@ Merges the **source** branch from `$ARGUMENTS` with the **target** branch into a
 
 ## Input
 
-- **source** (required): the branch merged in, e.g. `feature/login`.
-- **target** (optional): the branch merged into; default is the current branch.
+- **source**: the branch merged in. With two branch arguments it is the first one, e.g. `feature/login`; with a single branch argument it is the current branch.
+- **target**: the branch merged into. With two branch arguments it is the second one; with a single branch argument that argument is the target.
 - **language** (optional, `--lang <language>`): the language the session runs in — the plan table, the questions and the reports; default is the language the user writes in.
+
+At least one branch argument is required; with none, report and stop. `--lang` is not counted as a branch argument.
 
 ## Flow
 
@@ -39,7 +41,7 @@ flowchart TD
 
 ## Rules
 
-**Setup** — Both refs must resolve to branches and the working tree must be clean; otherwise report and stop.
+**Setup** — Resolve the refs as described in Input (a single branch argument means the current branch is the source and that argument is the target). Both refs must resolve to branches and the working tree must be clean; otherwise report and stop.
 
 **Branch** — All the merge work goes on `merge/<source>-into-<target>`, branched from the target; the target branch itself is never modified.
 

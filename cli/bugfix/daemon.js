@@ -149,8 +149,14 @@ export async function runDaemon({
   const heartbeat = setInterval(() => {
     try {
       updateStatus();
-    } catch {
-      // The repository may have been removed while the daemon was running.
+    } catch (error) {
+      // The repository may have been removed while the daemon was running; the status file is
+      // best-effort, but the reason must still reach the log instead of becoming staleness.
+      try {
+        log(`[sdd] heartbeat update failed: ${error.message}`);
+      } catch {
+        // Nothing else can be done if the log is unwritable too.
+      }
     }
   }, Math.max(1_000, HEARTBEAT_MS));
 
@@ -286,6 +292,10 @@ export async function runDaemon({
 
         if (result?.output) {
           runLog.write(result.output.endsWith('\n') ? result.output : `${result.output}\n`);
+        }
+
+        for (const warning of Array.isArray(result?.warnings) ? result.warnings : []) {
+          runLog.write(`[sdd] ${warning}\n`);
         }
       } catch (error) {
         runLog.write(`Unexpected failure: ${error.message || String(error)}\n`);

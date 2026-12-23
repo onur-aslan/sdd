@@ -1,4 +1,11 @@
 export const MAX_PROMPT_CHARS = 50_000;
+const DEFAULT_MAX_TURNS = 10;
+
+const SOURCE_LABELS = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  jira: 'Jira'
+};
 
 export function sanitizeFileName(id) {
   const safe = String(id).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -18,45 +25,43 @@ function truncate(value, limit, marker = '\n...[context truncated]') {
   return `${value.slice(0, limit - marker.length)}${marker}`;
 }
 
-export function buildIssuePrompt(subject, options = {}) {
+function resolveSubject(subject, options = {}) {
   const issue = subject?.issue || subject;
-  const maxTurns = subject?.issue ? (subject.maxTurns ?? 10) : (options.maxTurns ?? 10);
-  const branch = subject?.issue ? (subject.branch ?? null) : (options.branch ?? null);
+  const maxTurns = subject?.maxTurns ?? options.maxTurns ?? DEFAULT_MAX_TURNS;
+
+  return { issue, maxTurns };
+}
+
+function issueReference(issue) {
+  const source = SOURCE_LABELS[issue?.source] || 'Issue';
+  const title = String(issue?.title || '(no title)').replace(/\s+/g, ' ').trim();
+
+  return `${source} issue #${issue?.id}: ${title}`;
+}
+
+// One-line summary of the prompt. The description is always read by the CLI
+// (source readers) and embedded in the real prompt, so the preview only shows
+// the command plus the issue title to stay short.
+export function buildPromptPreview(subject, options = {}) {
+  const { issue, maxTurns } = resolveSubject(subject, options);
+
+  return `/bug-fix ${maxTurns} --output json — ${issueReference(issue)}`;
+}
+
+export function buildIssuePrompt(subject, options = {}) {
+  const { issue, maxTurns } = resolveSubject(subject, options);
   const header = [
-    '# Bug fix task',
+    `/bug-fix ${maxTurns} --output json`,
     '',
-    'You are running headlessly for a single bug. Work on this bug only and do not ask questions.',
-    branch ? `The batch branch is \`${branch}\`; do not push.` : 'Do not push.',
-    '',
-    `Required: invoke the \`bug-fix\` skill with max_turns = ${maxTurns} and \`--output json\` (for example \`/bug-fix ${maxTurns} --output json\`).`,
-    'Read `sdd/skills/bug-fix/references/json-output.md` from the installed skill before composing the result.',
-    'Return exactly one JSON object that matches that schema, with no prose and no Markdown fences.',
-    'Commit only a verified fix, only when the status is `fixed`, using a `fix: <summary>` message.',
-    '',
-    `## Issue ${issue.id}`,
+    `# Issue ${issue.id}: ${issue.title || '(no title)'}`,
     '',
     `- Source: ${issue.source}`,
-    `- Title: ${issue.title || '(no title)'}`,
     `- URL: ${issue.url || '(no url)'}`,
     `- Labels: ${issue.labels?.length ? issue.labels.join(', ') : '(none)'}`,
     ''
   ].join('\n');
 
-  const footer = [
-    '',
-    '## Rules',
-    '',
-    '- Reproduce the bug before changing code; use tests, logs, or the running application as appropriate.',
-    '- Never weaken, skip, or delete tests to make them pass.',
-    '- Apply the smallest effective fix and verify it without regression.',
-    '- If the bug cannot be reproduced or fixed within the attempt limit, return the matching status with evidence.',
-    '- Never include tokens, credentials, or full log dumps in the result.',
-    '- Do not create pull requests or merge requests, and do not push.',
-    ''
-  ].join('\n');
-
-  const headerLength = header.length + footer.length;
-  const budget = Math.max(1000, MAX_PROMPT_CHARS - headerLength);
+  const budget = Math.max(1000, MAX_PROMPT_CHARS - header.length);
   const body = issue.body && issue.body.trim().length > 0 ? issue.body : '(no description)';
   const comments = Array.isArray(issue.comments) ? issue.comments : [];
   const bodyBudget = Math.min(body.length, Math.max(500, Math.floor(budget * 0.6)));
@@ -85,7 +90,7 @@ export function buildIssuePrompt(subject, options = {}) {
     context += `\n\n### Comments${commentChunks.length < comments.length ? ` (${commentChunks.length}/${comments.length} shown)` : ''}\n\n${commentChunks.join('')}`;
   }
 
-  const prompt = `${header}## Description\n\n${context}${footer}`;
+  const prompt = `${header}\n## Description\n\n${context}\n`;
 
   return prompt.length > MAX_PROMPT_CHARS
     ? `${prompt.slice(0, MAX_PROMPT_CHARS - 20)}\n...[truncated]\n`

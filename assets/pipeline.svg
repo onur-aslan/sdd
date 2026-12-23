@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 810 200" role="img" aria-labelledby="pl-title">
+  <title id="pl-title">SDD pipeline: Ask, Build, Fix. Build has two entry points: sdd-developer (default) or spec-to-task + feature-tdd for large scope</title>
+  <defs>
+    <marker id="pl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="808" height="198" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <!-- Ask -->
+    <rect x="20" y="50" width="235" height="100" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="36" y="84" font-size="16" font-weight="700" fill="#1f2328">1 · Ask</text>
+    <text x="36" y="106" font-size="12" fill="#0e7c8a" font-weight="600">deep-spec</text>
+    <text x="36" y="126" font-size="11" fill="#57606a">interview &#8594; reviewable spec.md</text>
+    <line x1="255" y1="100" x2="283" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#pl-arrow)"/>
+
+    <!-- Build -->
+    <rect x="285" y="50" width="235" height="100" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="301" y="84" font-size="16" font-weight="700" fill="#1f2328">2 · Build</text>
+    <text x="301" y="106" font-size="12" fill="#b4532a" font-weight="600">sdd-developer &#183; one-shot</text>
+    <text x="301" y="126" font-size="11" fill="#57606a">or spec-to-task &#8594; feature-tdd</text>
+    <line x1="520" y1="100" x2="548" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#pl-arrow)"/>
+
+    <!-- Fix -->
+    <rect x="550" y="50" width="235" height="100" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="566" y="84" font-size="16" font-weight="700" fill="#1f2328">3 · Fix</text>
+    <text x="566" y="106" font-size="12" fill="#b4532a" font-weight="600">bug-fix / sdd fix-bugs</text>
+    <text x="566" y="126" font-size="11" fill="#57606a">reproduce &#8594; fix &#8594; verify</text>
+  </g>
+</svg>

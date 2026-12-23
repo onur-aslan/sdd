@@ -60,18 +60,36 @@ export function knownSkillNames() {
   return [...getAllSkillNames(), ...retiredSkillNames];
 }
 
-export function readMetadata(metadataPath) {
+// A missing record and an unreadable one are different failures: the first means "SDD is not
+// installed here", the second means the install exists but the record cannot be read. Callers
+// that report diagnostics use inspectMetadata to tell them apart; readMetadata keeps returning
+// null for both so ownership checks stay conservative.
+export function inspectMetadata(metadataPath) {
   if (!fs.existsSync(metadataPath)) {
-    return null;
+    return { state: 'missing', metadata: null, error: null };
+  }
+
+  let text;
+
+  try {
+    text = fs.readFileSync(metadataPath, 'utf8');
+  } catch (error) {
+    return { state: 'unreadable', metadata: null, error };
   }
 
   try {
-    const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+    const metadata = JSON.parse(text);
 
-    return metadata && typeof metadata === 'object' ? metadata : null;
-  } catch {
-    return null;
+    return metadata && typeof metadata === 'object'
+      ? { state: 'ok', metadata, error: null }
+      : { state: 'invalid', metadata: null, error: new Error('The metadata file is not a JSON object.') };
+  } catch (error) {
+    return { state: 'corrupt', metadata: null, error };
   }
+}
+
+export function readMetadata(metadataPath) {
+  return inspectMetadata(metadataPath).metadata;
 }
 
 export function writeMetadata(metadataPath, plugins, version, skills) {
