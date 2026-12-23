@@ -34,5 +34,12 @@ jobs:
       - name: Test
         run: npm test
 
+      # OIDC trusted publishing requires that no token reaches npm: drop the
+      # _authToken entry setup-node wrote and blank NODE_AUTH_TOKEN if the
+      # runner environment injects one.
       - name: Publish
-        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ''
+        run: |
+          npm config delete '//registry.npmjs.org/:_authToken'
+          npm publish --provenance --access public
