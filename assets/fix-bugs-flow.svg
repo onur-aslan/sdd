@@ -5,6 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
     </marker>
   </defs>
+  <rect x="1" y="1" width="1068" height="228" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
     <text x="535" y="28" font-size="12" fill="#57606a" text-anchor="middle">a dry run prints this plan &#8212; nothing is created or committed until you run it</text>
 

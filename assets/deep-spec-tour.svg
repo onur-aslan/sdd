@@ -5,6 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
     </marker>
   </defs>
+  <rect x="1" y="1" width="1068" height="198" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
     <!-- brackets -->
     <path d="M20,52 L20,44 L415,44 L415,52" fill="none" stroke="#0e7c8a" stroke-width="2"/>

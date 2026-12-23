@@ -5,6 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
     </marker>
   </defs>
+  <rect x="1" y="1" width="1068" height="198" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
   <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
     <!-- top branch: plan must change -> revise (Wait back to Explain) -->
     <path d="M532,40 L532,18 L322,18 L322,34" fill="none" stroke="#b4532a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#af-arrow)"/>
