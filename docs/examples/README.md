@@ -10,7 +10,7 @@ Start the mock server in one terminal:
 
 ```powershell
 cd C:\Users\ONUR\Desktop\GIT\sdd
-node docs\sdd\examples\mock-github.mjs
+node docs\examples\mock-github.mjs
 ```
 
 In a second terminal, run the dry run:

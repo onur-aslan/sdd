@@ -9,7 +9,7 @@ against the acceptance criteria instead of a chat transcript.
 **[Install](#installation)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
 **[Skills reference](#sdd-plugin)** · **[Fix a batch of bugs](#batch-bug-fixing-from-an-issue-tracker)**
 
-> `v5.0.2` · MIT · 0 runtime dependencies · 4 installer targets · works with the agent you already pay for
+> `v5.1.0` · MIT · 0 runtime dependencies · 4 installer targets · works with the agent you already pay for
 
 ---
 
@@ -49,7 +49,7 @@ implements.
 
 | Stage | Skill | What you get |
 | --- | --- | --- |
-| **Ask** | `deep-spec` | An interview-driven `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
+| **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` · `feature-tdd` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` · `sdd fix-bugs` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
 
@@ -64,12 +64,13 @@ autocompact for long runs.
 
 `deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
 L2:Function → L1:Line), offers options with a recommendation, and exposes assumptions you had not
-made yet. **L5 and L4 are the critical levels** — the recommended home for the interview; descend
-to L3–L1 only when a weaker model needs finer-grained steps. A real question from a real session —
-every option arrives with a wireframe:
+made yet. Unlike Matt Pocock's [grill-me](https://github.com/mattpocock/skills), the tour lets you
+fix the spec at the detail layer you want, and every option arrives with an ASCII mock. **L5 and L4
+are the critical levels** — the recommended home for the interview; descend to L3–L1 only when a
+weaker model needs finer-grained steps. A real question from a real session:
 
 ```text
-g�?� Tour 1 (L5: Domain) — Question 1
+🎯 Tour 1 (L5: Domain) — Question 1
 
 When a visitor first arrives, what should the primary experience and action be?
 
@@ -129,7 +130,7 @@ system level: how the simulation runs, what gets published, and how the site is 
 agent wrote every decision to `docs/sdd/features/<feature-name>/spec.md` and stopped. No code is
 touched until you ask for it.
 
-> The product site itself, and the recorded session above, were designed with `deep-spec`.
+> The landing page in the recording above was itself designed with `deep-spec`.
 
 ### 2. Build — the agent works, then checks its own work
 
@@ -160,17 +161,17 @@ also runs in batch across your issue tracker — see
 
 ## Worked example
 
-Two real artifacts from this repository:
+Three real artifacts from this repository:
 
 - [`docs/sdd/features/bug-fix-orchestrator/spec.md`](docs/sdd/features/bug-fix-orchestrator/spec.md)
   — a `deep-spec` output: 50 numbered specs, user stories with acceptance criteria, and a visual
   mock, all produced by the interview process described above.
-- [`docs/sdd/examples/README.md`](docs/sdd/examples/README.md)
+- [`docs/examples/landing-page-spec.md`](docs/examples/landing-page-spec.md)
+  — the spec behind the recorded session at the top, kept outside `docs/sdd/` because the landing
+  page lives in its own repository; here it serves purely as a sample `spec.md` to copy.
+- [`docs/examples/README.md`](docs/examples/README.md)
   — a runnable `fix-bugs` walkthrough, including a mock GitHub server so you can dry-run the whole
   flow with no token and no network.
-
-The [product site](https://onur-aslan.github.io/sdd-website/) carries a recorded `deep-spec` session
-you can replay step by step, in English or in the original Turkish.
 
 ---
 
@@ -179,7 +180,7 @@ you can replay step by step, in English or in the original Turkish.
 | | SDD Plugin Suite | [GitHub Spec Kit](https://github.com/github/spec-kit) | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | [Kiro](https://kiro.dev/) |
 | --- | --- | --- | --- | --- |
 | Form | Skills + CLI installer | CLI + templates | CLI + skills | IDE / CLI product |
-| How the spec appears | **Interview** (`deep-spec`) | Command + templates | Command + templates | IDE generates drafts |
+| How the spec appears | **Tour-based interview** (`deep-spec`, L5→L1 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
 | Verification after build | **Per-story E2E verification** in one-shot pipeline | `converge` step you run | Archive step | In-IDE property checks |
 | Bug workflow | **Bounded fix-and-verify loop + batch fix from a tracker with a local UI** | Bug-fix extension | — | Bug analysis in IDE |
 | Agents | any via skills.sh | 40+ | 30+ | Kiro only |
@@ -375,7 +376,7 @@ daily) only process issues labeled `sdd-bug`, always push the batch branch, and 
 keep the UI process running until they fire.
 
 Run `sdd fix-bugs --help` for every flag, or see the examples and CLI reference in
-[`docs/sdd/examples/README.md`](docs/sdd/examples/README.md).
+[`docs/examples/README.md`](docs/examples/README.md).
 
 ### Core Skills
 
@@ -400,8 +401,8 @@ artifact cleanup.
 | Skill | Command | Description |
 | --- | --- | --- |
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
-| `ask-first` | `/ask-first` | Plan before implement — pause for approval on non-trivial tasks |
-| `merge` | `/merge <source-branch> [target-branch]` | Merge branches into a reviewable integration branch and resolve conflicts safely |
+| `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
+| `merge` | `/merge <source-branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time |
 | `git-cleanup-playwright-artifacts` | `/git-cleanup-playwright-artifacts` | Clean up Playwright screenshots and test artifacts |
 
 ### ask-first
@@ -414,6 +415,20 @@ command runs until you approve the plan.
 
 Nothing outside the last approved plan is executed, and success is never claimed without
 verification.
+
+### merge
+
+![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time](assets/merge-flow.svg)
+
+`/merge <source-branch> [target-branch]` never touches the target: the merge is dry-run first,
+then built on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from
+the target, so landing it later is a fast-forward you control.
+
+The split between machine and human is the safety story: riskless conflicts — the sides do not
+interact, or the change is mechanical — are resolved automatically, while risky ones — the sides
+touch the same behavior or contract, or the merge leaves something inconsistent — are put to you
+one at a time with options and a recommendation, never decided for you. Every decision lands in a
+plan table you approve before the merge is built — and nothing is ever pushed.
 
 ---
 
