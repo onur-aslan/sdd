@@ -1,15 +1,17 @@
 # SDD Plugin Suite
 
+[![npm version](https://img.shields.io/npm/v/@onuraslan/sdd.svg)](https://www.npmjs.com/package/@onuraslan/sdd)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Your coding agent asks until the spec is right — then builds it, reviews it, and verifies it.**
 
-Spec-Driven Development skills for Claude Code, Codex, Cursor, and OpenCode. A vague request becomes a
-reviewable `spec.md`, the spec becomes a working implementation, and the implementation is checked
-against the acceptance criteria instead of a chat transcript.
+Spec-Driven Development skills for Claude Code, Codex, Cursor, and OpenCode, with zero runtime
+dependencies. A vague request becomes a reviewable `spec.md`, the spec becomes a working
+implementation, and the implementation is checked against the acceptance criteria instead of a chat
+transcript.
 
-**[Install](#installation)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
-**[Skills reference](#sdd-plugin)** · **[Fix a batch of bugs](#batch-bug-fixing-from-an-issue-tracker)**
-
-> `v5.1.0` · MIT · 0 runtime dependencies · 4 installer targets · works with the agent you already pay for
+**[Quick start](#quick-start)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
+**[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[Fix a batch of bugs](#batch-bug-fixing-from-an-issue-tracker)** · **[FAQ](#faq)**
 
 ---
 
@@ -22,7 +24,10 @@ landing page — recorded in the terminal and replayed at 3× speed.
 
 ---
 
-## Try it in two commands
+## Quick start
+
+**Prerequisites:** Node.js with `npx` for the npm installer, and Git. `sdd fix-bugs` additionally
+needs an authenticated `gh`/`glab` CLI or a tracker token.
 
 ```bash
 # 1. Install the skills into your agent (Claude Code, Codex, Cursor, OpenCode)
@@ -37,10 +42,6 @@ Then, inside your agent:
 /sdd-developer docs/sdd/features/<feature>/spec.md
 ```
 
-That is a bounded pilot, not a commitment: one feature, one branch, one reviewable spec. Nothing is
-written to disk before you approve the spec — `deep-spec` creates documentation only and never
-implements.
-
 ---
 
 ## What it does
@@ -53,21 +54,20 @@ implements.
 | **Build** | `sdd-developer` · `feature-tdd` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` · `sdd fix-bugs` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
 
-The **Build** stage has two entry points: `sdd-developer` (the default, one-shot pipeline) for
-small-to-medium specs, or `spec-to-task` → `feature-tdd` when the scope is large enough to need
-per-task decomposition. As model attention grows, `sdd-developer` alone stays sufficient; enable
-autocompact for long runs.
+The **Build** stage has two entry points: `sdd-developer` for small-to-medium specs, or
+`spec-to-task` → `feature-tdd` when the scope needs per-task decomposition.
 
 ### 1. Ask — the interview is the product
 
 ![deep-spec zoom levels: L5 Domain to L1 Line](assets/deep-spec-tour.svg)
 
 `deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
-L2:Function → L1:Line), offers options with a recommendation, and exposes assumptions you had not
-made yet. Unlike Matt Pocock's [grill-me](https://github.com/mattpocock/skills), the tour lets you
-fix the spec at the detail layer you want, and every option arrives with an ASCII mock. **L5 and L4
-are the critical levels** — the recommended home for the interview; descend to L3–L1 only when a
-weaker model needs finer-grained steps. A real question from a real session:
+L2:Function → L1:Line — from the business domain down to the code line), offers options with a
+recommendation, and exposes assumptions you had not made yet. Unlike Matt Pocock's
+[grill-me](https://github.com/mattpocock/skills), the tour lets you fix the spec at the detail layer
+you want, and every option arrives with an ASCII mock. **L5 and L4 are the critical levels** — the
+recommended home for the interview; descend to L3–L1 only when a weaker model needs finer-grained
+steps. A real question from a real session:
 
 ```text
 🎯 Tour 1 (L5: Domain) — Question 1
@@ -91,44 +91,15 @@ A) Product-led, with simulation as a strong support
    │ How it works? → Capabilities → Simulator → Install   │
    └──────────────────────────────────────────────────────┘
 
-B) Simulation-first, directly interactive
-
-   ┌──────────────────────────────────────────────────────┐
-   │ SDD                                      GitHub ↗    │
-   ├──────────────────────────────────────────────────────┤
-   │ Experience spec-driven development before reading.   │
-   │                                                      │
-   │ ┌──────────────────────────────────────────────────┐ │
-   │ │ deep-spec / real session                         │ │
-   │ │                                                  │ │
-   │ │ Questions, answers, and the emerging spec        │ │
-   │ │ [Play] [Pause] [Step through]                    │ │
-   │ └──────────────────────────────────────────────────┘ │
-   │                                                      │
-   │ Product explanation and installation below           │
-   └──────────────────────────────────────────────────────┘
-
-C) Documentation and installation focused
-
-   ┌─────────────────┬────────────────────────────────────┐
-   │ SDD Docs        │ Spec-Driven Development            │
-   ├─────────────────┼────────────────────────────────────┤
-   │ Getting started │ npx @onuraslan/sdd@latest install  │
-   │ Installation    │                                    │
-   │ Workflow        │ [ Copy installation ]              │
-   │ Skills          │                                    │
-   │ Simulator       │ Quick start and commands...        │
-   │                 │                                    │
-   └─────────────────┴────────────────────────────────────┘
-
 ✅ Recommended: A — keeps the goal of being a general SDD product site while
    making the real simulation strongly visible from the first screen.
 ```
 
-The answer was A. The interview then kept going — target audience, language strategy, and then the
-system level: how the simulation runs, what gets published, and how the site is built — before the
-agent wrote every decision to `docs/sdd/features/<feature-name>/spec.md` and stopped. No code is
-touched until you ask for it.
+(Two further layouts — simulation-first and docs-focused — were offered alongside A and are omitted
+here for space.) The answer was A. The interview then kept going — target audience, language
+strategy, and then the system level: how the simulation runs, what gets published, and how the site
+is built — before the agent wrote every decision to `docs/sdd/features/<feature-name>/spec.md` and
+stopped. No code is touched until you ask for it.
 
 > The landing page in the recording above was itself designed with `deep-spec`.
 
@@ -141,13 +112,14 @@ Build runs through **two separate flows** — choose by scope:
 - **Default & preferred — `sdd-developer`:** reads `spec.md` and runs the whole pipeline in one
   shot: baseline checks → implement → review and fix → per-story E2E verification.
 - **Large scope — `spec-to-task` then `feature-tdd`:** split the spec into tasks first
-  (`/spec-to-task`), then run the same pipeline per task with Chicago TDD (Red-Green).
+  (`/spec-to-task`), then run the same pipeline per task with Chicago TDD (behavior-named tests,
+  Red-Green cycle).
 
 The split is by scope, not by preference: small-to-medium specs go straight to `sdd-developer`;
 only genuinely large scope goes through `spec-to-task` + `feature-tdd`. As a model's attention
 span grows, `sdd-developer` alone stays sufficient, so it remains the recommended entry point.
-**Enable autocompact** for long runs. Pass `--no-verify` to skip E2E verification, or
-`--max-turns` to cap the run.
+**Enable autocompact** (automatic context compaction for long agent sessions) for long runs. Pass
+`--no-verify` to skip E2E verification, or `--max-turns` to cap the run.
 
 ### 3. Fix — bugs come back with evidence
 
@@ -216,24 +188,12 @@ npx @onuraslan/sdd@latest install latest
 ```
 
 This also upgrades a globally installed `sdd` CLI before installing the latest skills. Skip the
-trailing `latest` with `npx @onuraslan/sdd@latest install` if you never want a global install — that
-still copies the latest skills, and only a separately installed `sdd` command stays at its old
-version.
+trailing `latest` with `npx @onuraslan/sdd@latest install` if you never want a global install.
 
-Codex ignores the `disable-model-invocation` flag in `SKILL.md` that Claude Code, Cursor, and OpenCode
-honor, and reads an `agents/openai.yaml` file inside each skill directory instead. For the Codex
-target, the installer therefore writes that file for every skill whose frontmatter sets the flag; the
-flag itself stays the single source of truth, and removing it from a skill stops the file from being
-generated on the next install.
-
-Antigravity reads the same `.agents/skills` directory as the Codex target, so the skills it needs can
-be installed with `--target codex`. Antigravity does not have its own installer target here, because
-that would write the same files twice; register the Playwright MCP server on the Antigravity side
-instead, since this installer does not write an Antigravity MCP config.
+Codex and Antigravity have target-specific behavior (generated policy files, MCP registration);
+see [Installation details](docs/installation.md).
 
 ### Option 2: Claude Code plugin marketplace
-
-Inside Claude Code:
 
 ```text
 /plugin marketplace add https://github.com/onur-aslan/sdd
@@ -264,48 +224,17 @@ npx skills@latest add onur-aslan/sdd
 | Antigravity | `npx @onuraslan/sdd@latest install --target codex` | Register Playwright MCP on the Antigravity side |
 | Local editing | `npx skills@latest add onur-aslan/sdd` | None |
 
-### Checking an installation
+### Checking, updating, and uninstalling
 
 ```bash
-sdd list      # skills currently installed
-sdd doctor    # diagnose the installation
+sdd list                                   # skills currently installed
+sdd doctor                                 # diagnose the installation
+sdd install latest                         # update CLI + skills
+npx @onuraslan/sdd@latest uninstall        # remove SDD-owned files
 ```
 
-### Updating
-
-One command updates both the CLI and the skills, with or without a global install:
-
-```bash
-sdd install latest
-# or, if you have not installed the CLI globally:
-npx @onuraslan/sdd@latest install latest
-```
-
-Both upgrade `@onuraslan/sdd` globally, then run the updated CLI with the remaining install options.
-Use `install` without `latest` to reinstall skills from the CLI version you already have.
-Rerunning the installer removes skills that are no longer shipped or that belong to a plugin you did
-not select; nothing else in the target directory is touched. `npm update -g @onuraslan/sdd` updates
-only the global CLI and leaves the installed skills untouched.
-
-### Uninstall
-
-```bash
-npx @onuraslan/sdd@latest uninstall
-```
-
-Every target and scope is cleaned up by default. Narrow it down with `--target
-<claude|cursor|codex|opencode>` and `--user`, preview with `--dry-run`, or keep the Playwright MCP
-server registered with `--keep-mcp`. Only files SDD owns are removed. Removing skills that `skills.sh` installed does not
-update its lock file. Policy files the installer generated for Codex are removed together with the
-skill directories they live in.
-
-Other installation paths are removed by the tool that installed them:
-
-| Install path | How to remove it |
-| --- | --- |
-| Claude Code plugin marketplace | Remove the plugin through `/plugin` |
-| Codex plugin marketplace | Remove it through the Codex plugin manager |
-| skills.sh | `npx skills@latest remove` |
+Update and uninstall behavior in detail — including Codex policy files and other install paths — in
+[Installation details](docs/installation.md).
 
 ---
 
@@ -330,7 +259,7 @@ Two entry points, chosen by what you are about to do.
 ```
 
 `sdd-developer` reads `spec.md` by default, or the path you pass. For a large spec, use the
-`spec-to-task` → `feature-tdd` pair above. Pass `--no-verify` to skip E2E verification.
+`spec-to-task` → `feature-tdd` pair above.
 
 ### Bug fix
 
@@ -367,15 +296,12 @@ sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
 ![sdd fix-bugs batch flow: select, fetch+branch, then per issue prompt → agent → commit, looping to the next issue, then summary.json](assets/fix-bugs-flow.svg)
 
 A dry run shows exactly what would happen — the branch, the prompt file for each issue, and the
-agent command that will run.
+agent command that will run. The UI detects the repository from `origin`, loads issues once auth is
+ready, and keeps filters, branch, agent, and safety options under **Advanced settings**; scheduled
+runs only process issues labeled `sdd-bug`.
 
-The UI detects the repository/project from `origin`, loads issues automatically once auth is ready,
-and keeps filters, branch, agent, and safety options under **Advanced settings**. Preview a dry run or
-run selected issues; logs stream live and an active run can be stopped. Scheduled runs (one-time or
-daily) only process issues labeled `sdd-bug`, always push the batch branch, and close verified issues;
-keep the UI process running until they fire.
-
-Run `sdd fix-bugs --help` for every flag, or see the examples and CLI reference in
+Run `sdd fix-bugs --help` for every flag, or see the examples, the
+[local UI walkthrough](docs/examples/README.md#local-ui-walkthrough), and the CLI reference in
 [`docs/examples/README.md`](docs/examples/README.md).
 
 ### Core Skills
@@ -393,9 +319,6 @@ Run `sdd fix-bugs --help` for every flag, or see the examples and CLI reference 
 
 ## Vibecoding Plugin
 
-Utilities for autonomous AFK execution, working conventions, safe Git branch merging, and Playwright
-artifact cleanup.
-
 ### Core Skills
 
 | Skill | Command | Description |
@@ -411,42 +334,29 @@ artifact cleanup.
 
 `/ask-first` is a persistent session mode — once enabled it stays on until you disable it
 (`stop askfirst` or `normal mode`). While it is active, no file is touched and no state-changing
-command runs until you approve the plan.
-
-Nothing outside the last approved plan is executed, and success is never claimed without
-verification.
+command runs until you approve the plan, and success is never claimed without verification.
 
 ### merge
 
 ![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time](assets/merge-flow.svg)
 
-`/merge <branch> [target-branch]` never touches the target: with a single branch argument the
-current branch is the source and that argument is the target; with two, they are source then
-target. The merge is dry-run first,
-then built on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from
-the target, so landing it later is a fast-forward you control.
-
-The split between machine and human is the safety story: riskless conflicts — the sides do not
-interact, or the change is mechanical — are resolved automatically, while risky ones — the sides
-touch the same behavior or contract, or the merge leaves something inconsistent — are put to you
-one at a time with options and a recommendation, never decided for you. Every decision lands in a
-plan table you approve before the merge is built — and nothing is ever pushed.
+`/merge <branch> [target-branch]` never touches the target. The merge is dry-run first, then built
+on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from the target,
+so landing it later is a fast-forward you control. The machine/human split is the safety story:
+riskless conflicts are resolved automatically, risky ones are put to you one at a time with options
+and a recommendation — every decision lands in a plan table you approve before the merge is built,
+and nothing is ever pushed.
 
 ---
 
 ## FAQ
 
-**Do I need a different agent?** No. The skills install into Claude Code, Codex, Cursor, or OpenCode
-and run through the agent you already have. You keep paying for your own agent.
-
-**Does it cost anything?** No. MIT licensed, free, with zero runtime dependencies.
-
 **Does it need the network?** The skills are Markdown files copied into your repository, so the
 spec and build workflows work offline. `sdd fix-bugs` needs the tracker API (GitHub/GitLab/Jira) for
 the issues it processes.
 
-**Does `deep-spec` write code?** No. It interviews you and creates the spec, then stops. Implementation
-starts only when you run `sdd-developer` or `feature-tdd`.
+**Does `deep-spec` write code?** No. It interviews you and creates the spec, then stops.
+Implementation starts only when you run `sdd-developer` or `feature-tdd`.
 
 **Can I edit the skills?** Yes. `npx skills@latest add onur-aslan/sdd` copies them into your project
 for local editing; reinstalling later removes skills that are no longer shipped and leaves everything
@@ -454,9 +364,13 @@ else untouched.
 
 ---
 
+## Contributing
+
+Issues and pull requests are welcome on [GitHub](https://github.com/onur-aslan/sdd/issues).
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE). Full release history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Author
 
