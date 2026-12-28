@@ -31,9 +31,9 @@ npx @onuraslan/sdd@latest install latest
 Both upgrade `@onuraslan/sdd` globally, then run the updated CLI with the remaining install options.
 Use `install` without `latest` to reinstall skills from the CLI version you already have.
 
-Rerunning the installer removes skills that are no longer shipped or that belong to a plugin you did
-not select; nothing else in the target directory is touched. `npm update -g @onuraslan/sdd` updates
-only the global CLI and leaves the installed skills untouched.
+Rerunning the installer removes skills that are no longer shipped; nothing else in the target
+directory is touched. `npm update -g @onuraslan/sdd` updates only the global CLI and leaves the
+installed skills untouched.
 
 ## Uninstall
 

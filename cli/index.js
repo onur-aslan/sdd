@@ -95,7 +95,10 @@ function formatUninstallResult(result) {
   return lines.join('\n');
 }
 
-export async function run(argv = process.argv.slice(2), { installLatest = installLatestSkills } = {}) {
+export async function run(argv = process.argv.slice(2), {
+  installLatest = installLatestSkills,
+  askInteractive = askInteractiveInstall
+} = {}) {
   if (argv[0] === 'fix-bugs') {
     if (argv.slice(1).includes('--help') || argv.slice(1).includes('-h')) {
       return formatFixBugsHelp();
@@ -132,16 +135,32 @@ export async function run(argv = process.argv.slice(2), { installLatest = instal
       return installLatest({ args: args.slice(1) });
     }
 
-    if (process.stdin.isTTY && !args.includes('--non-interactive')) {
-      const options = await askInteractiveInstall();
-      const result = await installSelectedSkills({
-        targetId: options.targetId,
-        plugins: options.plugins,
-        scope: options.scope,
-        version: packageJson.version
-      });
+    if ((process.stdin.isTTY || askInteractive !== askInteractiveInstall) && !args.includes('--non-interactive')) {
+      let options;
+      try {
+        options = await askInteractive();
+      } catch (error) {
+        if (error?.name === 'PromptCancelledError') {
+          return { stderr: `${error.message}\n`, exitCode: error.exitCode };
+        }
+        if (error?.name === 'AbortError' || error?.code === 'ABORT_ERR') {
+          return { stderr: 'Cancelled.\n', exitCode: 130 };
+        }
+        throw error;
+      }
 
-      return formatInstallResult(result);
+      const results = [];
+      for (const targetId of options.targetIds) {
+        const result = await installSelectedSkills({
+          targetId,
+          plugins: options.plugins,
+          scope: options.scope,
+          version: packageJson.version
+        });
+        results.push(formatInstallResult(result));
+      }
+
+      return results.join('\n');
     }
 
     const requestedPlugins = args.includes('--all') ? Object.keys(getSkillGroups()) : ['sdd'];
@@ -211,7 +230,11 @@ export async function run(argv = process.argv.slice(2), { installLatest = instal
           continue;
         }
 
-        const expectedSkills = plugins.flatMap((pluginId) => getSkillsForGroup(pluginId));
+        const skillGroups = getSkillGroups();
+        const recordedSkills = Array.isArray(inspected.metadata.skills) ? inspected.metadata.skills : [];
+        const expectedSkills = [...new Set(plugins.flatMap((pluginId) => (
+          skillGroups[pluginId] ? getSkillsForGroup(pluginId) : recordedSkills
+        )))];
         const presentSkills = expectedSkills.filter((skillName) => fs.existsSync(path.join(installRoot, skillName)));
 
         installs.push(`${targetScope}: ${plugins.join(', ')} (${presentSkills.length}/${expectedSkills.length} skills)`);

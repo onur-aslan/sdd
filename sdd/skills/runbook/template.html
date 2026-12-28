@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbook {{current}} → {{target}}</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;max-width:820px;margin:0 auto;padding:16px;color:#1a1a1a;background:#fff}
+  h1{font-size:22px;margin:0}
+  h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid #ddd}
+  .meta{color:#666}
+  .warn{border-left:4px solid #c62828;background:#fdecea;padding:8px 12px;margin:8px 0}
+  .step{border:1px solid #ddd;border-radius:6px;padding:10px 12px;margin:8px 0;break-inside:avoid}
+  .step label{font-weight:600;display:flex;gap:8px}
+  .step:has(input:checked){background:#eef7ee}
+  .cmd{position:relative}
+  pre{background:#f4f4f4;padding:10px 70px 10px 10px;border-radius:4px;white-space:pre-wrap;word-break:break-all;margin:8px 0}
+  .cmd button{position:absolute;top:6px;right:6px}
+  .expect,.ref{font-size:13px;color:#555}
+  @media print{.cmd button{display:none}pre{padding-right:10px}}
+</style>
+</head>
+<body>
+<h1>Upgrade Runbook</h1>
+<p class="meta">{{current}} → {{target}} · {{date}}</p>
+
+<h2>Warnings and assumptions</h2>
+<!-- Repeat per item -->
+<div class="warn">{{warning}}</div>
+
+<h2>Backup</h2>
+<!-- Repeat per step. Backup, Upgrade, Verify and Rollback all use this block -->
+<div class="step">
+  <label><input type="checkbox">{{action}}</label>
+  <div class="cmd"><pre>{{command}}</pre><button type="button">Copy</button></div>
+  <div class="expect">Expected: {{expected}}</div>
+  <div class="ref">{{file_or_commit}}</div>
+</div>
+
+<h2>Upgrade steps</h2>
+<!-- steps -->
+
+<h2>Verify</h2>
+<!-- steps -->
+
+<h2>Rollback</h2>
+<!-- steps -->
+
+<script>
+document.addEventListener('click', e => {
+  const b = e.target.closest('.cmd button');
+  if (!b) return;
+  const pre = b.previousElementSibling;
+  const select = () => getSelection().selectAllChildren(pre);
+  if (!navigator.clipboard) return select();
+  navigator.clipboard.writeText(pre.textContent).then(() => {
+    b.textContent = 'Copied';
+    setTimeout(() => b.textContent = 'Copy', 1200);
+  }, select);
+});
+</script>
+</body>
+</html>

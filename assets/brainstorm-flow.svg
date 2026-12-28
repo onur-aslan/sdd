@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 200" role="img" aria-labelledby="bf-title">
+  <title id="bf-title">/brainstorm flow: explore the question in the repo, compare options including adding nothing, decide with a recommendation and its changing conditions, then write a committed handoff</title>
+  <defs>
+    <marker id="bf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="918" height="198" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <!-- 1 · Explore -->
+    <rect x="20" y="40" width="205" height="120" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="34" y="74" font-size="15" font-weight="700" fill="#1f2328">1 &#183; Explore</text>
+    <text x="34" y="98" font-size="10.5" font-weight="600" fill="#0e7c8a">question or idea</text>
+    <text x="34" y="120" font-size="10.5" fill="#57606a">grounded in the repo</text>
+    <text x="34" y="138" font-size="10.5" fill="#57606a">no files written</text>
+    <line x1="228" y1="100" x2="238" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#bf-arrow)"/>
+
+    <!-- 2 · Compare -->
+    <rect x="241" y="40" width="205" height="120" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="255" y="74" font-size="15" font-weight="700" fill="#1f2328">2 &#183; Compare</text>
+    <text x="255" y="98" font-size="10.5" font-weight="600" fill="#b4532a">realistic options</text>
+    <text x="255" y="120" font-size="10.5" fill="#57606a">trade-offs + reversibility</text>
+    <text x="255" y="138" font-size="10.5" fill="#57606a">incl. adding nothing</text>
+    <line x1="449" y1="100" x2="459" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#bf-arrow)"/>
+
+    <!-- 3 · Decide -->
+    <rect x="462" y="40" width="205" height="120" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="476" y="74" font-size="15" font-weight="700" fill="#1f2328">3 &#183; Decide</text>
+    <text x="476" y="98" font-size="10.5" font-weight="600" fill="#0e7c8a">one recommendation</text>
+    <text x="476" y="120" font-size="10.5" fill="#57606a">plus what would change it</text>
+    <text x="476" y="138" font-size="10.5" fill="#57606a">facts vs assumptions</text>
+    <line x1="670" y1="100" x2="680" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#bf-arrow)"/>
+
+    <!-- 4 · Handoff -->
+    <rect x="683" y="40" width="205" height="120" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="697" y="74" font-size="15" font-weight="700" fill="#1f2328">4 &#183; Handoff</text>
+    <text x="697" y="98" font-size="10.5" font-weight="600" fill="#b4532a">docs/handoffs/</text>
+    <text x="697" y="120" font-size="10.5" fill="#57606a">commit + push on approval</text>
+    <text x="697" y="138" font-size="10.5" fill="#57606a">next: /ask-first or /deep-spec</text>
+  </g>
+</svg>

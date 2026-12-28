@@ -68,4 +68,4 @@ B) Done — finalize spec
 
 ## Next Step
 
-**→ One-shot pipeline: `/sdd-developer` · Large scope: `/spec-to-task` → `/feature-tdd`**
+**→ One-shot pipeline: `/sdd-developer`**

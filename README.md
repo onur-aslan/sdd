@@ -51,11 +51,8 @@ Then, inside your agent:
 | Stage | Skill | What you get |
 | --- | --- | --- |
 | **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
-| **Build** | `sdd-developer` · `feature-tdd` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
+| **Build** | `sdd-developer` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` · `sdd fix-bugs` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
-
-The **Build** stage has two entry points: `sdd-developer` for small-to-medium specs, or
-`spec-to-task` → `feature-tdd` when the scope needs per-task decomposition.
 
 ### 1. Ask — the interview is the product
 
@@ -105,19 +102,8 @@ stopped. No code is touched until you ask for it.
 
 ### 2. Build — the agent works, then checks its own work
 
-![Build: two branches — sdd-developer (default, one-shot) or spec-to-task → feature-tdd for large scope](assets/build-pipeline.svg)
-
-Build runs through **two separate flows** — choose by scope:
-
-- **Default & preferred — `sdd-developer`:** reads `spec.md` and runs the whole pipeline in one
-  shot: baseline checks → implement → review and fix → per-story E2E verification.
-- **Large scope — `spec-to-task` then `feature-tdd`:** split the spec into tasks first
-  (`/spec-to-task`), then run the same pipeline per task with Chicago TDD (behavior-named tests,
-  Red-Green cycle).
-
-The split is by scope, not by preference: small-to-medium specs go straight to `sdd-developer`;
-only genuinely large scope goes through `spec-to-task` + `feature-tdd`. As a model's attention
-span grows, `sdd-developer` alone stays sufficient, so it remains the recommended entry point.
+`sdd-developer` reads `spec.md` and runs the whole pipeline in one shot: baseline checks →
+implement → review and fix → per-story E2E verification, then suggests `/commit` when it is done.
 **Enable autocompact** (automatic context compaction for long agent sessions) for long runs. Pass
 `--no-verify` to skip E2E verification, or `--max-turns` to cap the run.
 
@@ -177,9 +163,9 @@ wrong tool for a 40-line change.
 
 ## Installation
 
-The installer copies skills into your agent's directory; it never clones the repository. Selecting
-the `sdd` plugin also registers the Playwright MCP server for that target (Claude Code is configured
-through `claude mcp add`). Installing `vibecoding` alone registers no MCP server.
+The installer copies skills into your agent's directory; it never clones the repository. It also
+registers the Playwright MCP server for that target (Claude Code is configured through
+`claude mcp add`).
 
 ### Option 1: npm package (recommended)
 
@@ -238,12 +224,11 @@ Update and uninstall behavior in detail — including Codex policy files and oth
 
 ---
 
-## Plugins
+## Plugin
 
 | Plugin | Description |
 | --- | --- |
-| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, plus a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop |
-| [**Vibecoding**](vibecoding/) | Autonomous AFK execution, working conventions, safe Git branch merging, and Playwright artifact cleanup |
+| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop, release, merging, landing, and deployment operations |
 
 ## sdd Plugin
 
@@ -254,12 +239,9 @@ Two entry points, chosen by what you are about to do.
 ```
 /deep-spec        interview you into docs/sdd/features/<feature>/spec.md
 /sdd-developer    one-shot: implement → review and fix → per-story E2E verification
-/spec-to-task     split a large spec into tasks (feature.md)
-/feature-tdd      run the pipeline per task with Chicago TDD (Red-Green)
 ```
 
-`sdd-developer` reads `spec.md` by default, or the path you pass. For a large spec, use the
-`spec-to-task` → `feature-tdd` pair above.
+`sdd-developer` reads `spec.md` by default, or the path you pass.
 
 ### Bug fix
 
@@ -270,9 +252,8 @@ Two entry points, chosen by what you are about to do.
 Reproduces the bug, diagnoses it, and commits only a fix that survived verification. For a backlog of
 issues, use `sdd fix-bugs` below.
 
-Prefer to approve each step yourself? Enable `/ask-first` from the
-[vibecoding](#vibecoding-plugin) plugin — [the full flow](#ask-first) puts every state-changing
-step behind your approval.
+Prefer to approve each step yourself? Enable `/ask-first` — [the full flow](#ask-first) puts every
+state-changing step behind your approval.
 
 ### Batch Bug Fixing from an Issue Tracker
 
@@ -309,24 +290,41 @@ Run `sdd fix-bugs --help` for every flag, or see the examples, the
 | Skill | Command | Description |
 | --- | --- | --- |
 | `deep-spec` | `/deep-spec` | Interview-driven spec creation |
-| `spec-to-task` | `/spec-to-task` | Split spec into tasks with Gherkin scenarios |
-| `feature-tdd` | `/feature-tdd [feature.md] [max_turns] [--no-verify]` | One-shot pipeline: per-task Chicago TDD (Red-Green), review and fix, and per-story E2E verification, autonomously |
 | `sdd-developer` | `/sdd-developer [spec.md] [max_turns] [--no-verify]` | One-shot pipeline: baseline checks, implement, review and fix, and per-story E2E verification, autonomously |
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
 | `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
 
----
+### Workflow and Utility Skills
 
-## Vibecoding Plugin
+The workflow skills cover the loop around the spec: `/brainstorm` explores options before a spec,
+`/commit`, `/release`, `/merge`, `/runbook`, `/deploy`, and `/incident` cover shipping and
+operations, and `/history-to-rules` turns repeated corrections into project instructions.
 
-### Core Skills
+For a change that is ready to ship, run the flow in this order:
+
+`/commit` → `/release` → `/merge <target>` → `/merge --land` → `/runbook <previous> <new>` → `/deploy <target> <previous>`
+
+`/commit` cleans up Playwright artifacts first, commits, and pushes when a remote exists. `/merge`
+builds a reviewable integration branch without touching the target, and `/merge --land` fast-forwards
+the target to that branch, deletes it, and pushes the target. `/runbook` and `/deploy` commit their
+generated documents (`docs/runbooks/` and `docs/deployments/`) and push them, so no files are left
+uncommitted. When a deployed problem shows up, `/incident` writes an evidence-based report and points
+back to `/bug-fix`.
+
+![Shipping flow: commit, release, merge, merge --land, runbook, deploy](assets/shipping-flow.svg)
 
 | Skill | Command | Description |
 | --- | --- | --- |
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
 | `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
-| `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time |
-| `git-cleanup-playwright-artifacts` | `/git-cleanup-playwright-artifacts` | Clean up Playwright screenshots and test artifacts |
+| `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
+| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists |
+| `deploy` | `/deploy <target> [<current>] [--lang <code>]` | Deploy a target commit, version, or release to a connected environment, backed by a runbook and a committed deployment record |
+| `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
+| `incident` | `/incident [<symptom>] [--lang <code>]` | Investigate a problem in a deployed environment read-only and write an evidence-based report for bug-fix |
+| `merge` | `/merge <branch> [target-branch]` or `/merge --land` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; `--land` fast-forwards the target to the integration branch, deletes it, and pushes when a remote exists |
+| `release` | `/release [<version>] [--lang <code>]` | Prepare and tag a release with test and security checks, changelog and version updates, and publishing steps defined by the repo |
+| `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
 
 ### ask-first
 
@@ -338,14 +336,36 @@ command runs until you approve the plan, and success is never claimed without ve
 
 ### merge
 
-![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time](assets/merge-flow.svg)
+![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time, then merge --land fast-forwards the target](assets/merge-flow.svg)
 
 `/merge <branch> [target-branch]` never touches the target. The merge is dry-run first, then built
 on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from the target,
-so landing it later is a fast-forward you control. The machine/human split is the safety story:
-riskless conflicts are resolved automatically, risky ones are put to you one at a time with options
-and a recommendation — every decision lands in a plan table you approve before the merge is built,
-and nothing is ever pushed.
+so landing it later is a fast-forward you control. `/merge --land` fast-forwards the target to that
+integration branch, deletes the integration branch, and pushes the target when a remote exists; it
+stops if the target has diverged and points back to `/merge`. The machine/human split is the safety
+story: riskless conflicts are resolved automatically, risky ones are put to you one at a time with
+options and a recommendation — every decision lands in a plan table you approve before the merge is
+built, and nothing is ever pushed by the merge itself.
+
+### brainstorm
+
+![brainstorm flow: explore, compare options, decide, handoff](assets/brainstorm-flow.svg)
+
+`/brainstorm <question or idea>` is a read-only conversation grounded in the repo: compare realistic
+options (including adding nothing), separate verified facts from assumptions, and give a
+recommendation with what would change it. When the discussion concludes, it offers a handoff under
+`docs/handoffs/`; with approval it commits only that file and pushes when a remote exists, then
+suggests `/ask-first` for small changes or `/deep-spec` for large ones.
+
+### incident
+
+![incident flow: observe read-only, correlate, report, next step](assets/incident-flow.svg)
+
+`/incident [<symptom>]` investigates a deployed environment read-only — deployed version, status,
+logs and health checks — correlated with `docs/deployments/` and recent releases, keeping facts
+separate from hypotheses. It writes an evidence-based report under `docs/incidents/`, commits and
+pushes that file on approval, and points to `/bug-fix` for a code defect or a runbook rollback for a
+bad deployment.
 
 ---
 
@@ -356,7 +376,7 @@ spec and build workflows work offline. `sdd fix-bugs` needs the tracker API (Git
 the issues it processes.
 
 **Does `deep-spec` write code?** No. It interviews you and creates the spec, then stops.
-Implementation starts only when you run `sdd-developer` or `feature-tdd`.
+Implementation starts only when you run `sdd-developer`.
 
 **Can I edit the skills?** Yes. `npx skills@latest add onur-aslan/sdd` copies them into your project
 for local editing; reinstalling later removes skills that are no longer shipped and leaves everything

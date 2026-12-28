@@ -1,27 +1,152 @@
 import readline from 'node:readline/promises';
+import { emitKeypressEvents } from 'node:readline';
 import { targets } from './targets.js';
 import { getSkillGroups } from './skills.js';
 
-export async function promptTarget(rl) {
-  const targetEntries = Object.values(targets);
+export class PromptCancelledError extends Error {
+  constructor(message = 'Installation cancelled.', exitCode = 1) {
+    super(message);
+    this.name = 'PromptCancelledError';
+    this.exitCode = exitCode;
+  }
+}
 
-  console.log('\nSelect target:');
-  targetEntries.forEach((target, index) => {
-    console.log(`${index + 1}. ${target.name}`);
-  });
+const targetHint = '↑/↓ move · Space toggle · A all/none · Enter confirm';
 
-  const answer = await rl.question(`Choose a target [1-${targetEntries.length}]: `);
-  const index = Number.parseInt(answer, 10) - 1;
+export function createTargetSelectionState() {
+  return {
+    entries: Object.values(targets),
+    cursor: 0,
+    selected: new Set(),
+    message: ''
+  };
+}
 
-  if (!Number.isInteger(index) || index < 0 || index >= targetEntries.length) {
-    throw new Error('Unknown installation target.');
+export function applyTargetKey(state, key = {}) {
+  const next = {
+    ...state,
+    selected: new Set(state.selected),
+    message: ''
+  };
+  const count = state.entries.length;
+
+  if (key.ctrl && key.name === 'c') {
+    next.cancelled = true;
+    return next;
   }
 
-  return targetEntries[index].id;
+  if (key.name === 'up' || key.name === 'k') {
+    next.cursor = (state.cursor - 1 + count) % count;
+  } else if (key.name === 'down' || key.name === 'j') {
+    next.cursor = (state.cursor + 1) % count;
+  } else if (key.name === 'space' || key.name === 'spacebar' || key.sequence === ' ') {
+    const id = state.entries[state.cursor].id;
+    if (next.selected.has(id)) {
+      next.selected.delete(id);
+    } else {
+      next.selected.add(id);
+    }
+  } else if (key.name === 'a') {
+    if (state.selected.size === count) {
+      next.selected.clear();
+    } else {
+      for (const entry of state.entries) {
+        next.selected.add(entry.id);
+      }
+    }
+  } else if (key.name === 'return' || key.name === 'enter') {
+    if (next.selected.size === 0) {
+      next.message = 'Select at least one target';
+    } else {
+      next.done = true;
+    }
+  }
+
+  return next;
+}
+
+export function renderTargetSelection(state) {
+  const lines = ['Select target(s):'];
+
+  state.entries.forEach((entry, index) => {
+    const marker = index === state.cursor ? '❯' : ' ';
+    const box = state.selected.has(entry.id) ? '◉' : '○';
+    lines.push(`${marker} ${box} ${entry.name}`);
+  });
+
+  lines.push(state.message ? `! ${state.message}` : `  ${targetHint}`);
+  return `${lines.join('\n')}\n`;
+}
+
+export async function promptTargets(input = process.stdin, output = process.stdout) {
+  let state = createTargetSelectionState();
+  const lineCount = state.entries.length + 2;
+
+  return new Promise((resolve, reject) => {
+    let rendered = false;
+
+    const clearBlock = () => {
+      if (rendered) {
+        output.write(`\x1b[${lineCount}A\r\x1b[J`);
+      }
+    };
+    const paint = () => {
+      clearBlock();
+      output.write(renderTargetSelection(state));
+      rendered = true;
+    };
+    const cleanup = () => {
+      input.off('keypress', onKeypress);
+      if (typeof input.setRawMode === 'function' && input.isTTY) {
+        input.setRawMode(false);
+      }
+      clearBlock();
+      output.write('\x1b[?25h');
+    };
+    const finish = (error, value) => {
+      cleanup();
+      if (error) {
+        reject(error);
+      } else {
+        resolve(value);
+      }
+    };
+    const onKeypress = (sequence, key = {}) => {
+      state = applyTargetKey(state, key);
+
+      if (state.cancelled) {
+        const error = new Error('Aborted with Ctrl+C');
+        error.name = 'AbortError';
+        error.code = 'ABORT_ERR';
+        finish(error);
+        return;
+      }
+
+      if (state.done) {
+        finish(null, state.entries.filter((entry) => state.selected.has(entry.id)).map((entry) => entry.id));
+        return;
+      }
+
+      paint();
+    };
+
+    output.write('\x1b[?25l');
+    paint();
+    if (typeof input.setRawMode === 'function' && input.isTTY) {
+      input.setRawMode(true);
+    }
+    input.resume();
+    emitKeypressEvents(input);
+    input.on('keypress', onKeypress);
+  });
 }
 
 export async function promptPluginSelection(rl) {
   const groups = Object.values(getSkillGroups());
+
+  if (groups.length === 1) {
+    return [groups[0].id];
+  }
 
   console.log('\nSelect plugins:');
   groups.forEach((group, index) => {
@@ -57,7 +182,7 @@ export async function promptPluginSelection(rl) {
 export async function promptScope(rl) {
   console.log('\nWhere should SDD be installed?');
   console.log('1. Current project');
-  console.log('2. User home directory');
+  console.log('2. Global');
   const answer = await rl.question('Choose a location [1-2]: ');
   const value = Number.parseInt(answer, 10);
 
@@ -68,30 +193,29 @@ export async function promptScope(rl) {
   return 'project';
 }
 
-export async function promptConfirmation(rl, targetId, plugins, scope) {
-  console.log(`\nInstalling SDD for ${targets[targetId].name} (${scope})`);
+export async function promptConfirmation(rl, targetIds, plugins, scope) {
+  const ids = Array.isArray(targetIds) ? targetIds : [targetIds];
+  const names = ids.map((id) => targets[id]?.name || id).join(', ');
+  console.log(`\nInstalling SDD for ${names} (${scope})`);
   console.log(`Plugins: ${plugins.join(', ')}`);
   const answer = await rl.question('Proceed? [Y/n]: ');
   return answer.trim().toLowerCase() !== 'n';
 }
 
-export async function askInteractiveInstall() {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout
-  });
+export async function askInteractiveInstall({ input = process.stdin, output = process.stdout } = {}) {
+  const targetIds = await promptTargets(input, output);
+  const rl = readline.createInterface({ input, output });
 
   try {
-    const targetId = await promptTarget(rl);
     const plugins = await promptPluginSelection(rl);
     const scope = await promptScope(rl);
-    const confirmed = await promptConfirmation(rl, targetId, plugins, scope);
+    const confirmed = await promptConfirmation(rl, targetIds, plugins, scope);
 
     if (!confirmed) {
-      throw new Error('Installation cancelled.');
+      throw new PromptCancelledError('Installation cancelled.', 1);
     }
 
-    return { targetId, plugins, scope };
+    return { targetIds, plugins, scope };
   } finally {
     rl.close();
   }

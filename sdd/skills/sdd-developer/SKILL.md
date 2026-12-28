@@ -85,3 +85,7 @@ flowchart TD
 - Never weaken acceptance criteria or claim unverified success.
 - Report each story as `verified`, `failed`, `blocked`, or `unverifiable`, with evidence and blockers; explain why when it is `unverifiable`.
 - When verification is skipped via `--no-verify`, baseline and implementation checks still run; report every story as `not verified` in the final report and state clearly that no E2E evidence exists. `not verified` is never reported as `verified`.
+
+## Next Step
+
+Suggest `/commit` after the final report.

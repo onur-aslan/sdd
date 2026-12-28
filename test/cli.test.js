@@ -3,12 +3,21 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
 
 import { targets, resolveTargetPath } from '../cli/targets.js';
 import { getSkillGroups, getSkillsForGroup } from '../cli/skills.js';
 import { hasDisableModelInvocation, codexPolicyPath } from '../cli/skill-invocation.js';
 import { installSelectedSkills } from '../cli/install.js';
 import { uninstallSkills } from '../cli/uninstall.js';
+import {
+  PromptCancelledError,
+  applyTargetKey,
+  createTargetSelectionState,
+  promptConfirmation,
+  promptScope,
+  promptTargets
+} from '../cli/prompts.js';
 import { run } from '../cli/index.js';
 
 function createSkillDirectory(skillsRoot, skillName) {
@@ -23,9 +32,17 @@ test('supported targets are Claude Code, Cursor, Codex, and OpenCode', () => {
   assert.throws(() => resolveTargetPath('windsurf', 'project', process.cwd()), /Unknown installation target/);
 });
 
-test('skill groups cover sdd and vibecoding only', () => {
+test('skill groups cover sdd only and include the merged workflow skills', () => {
   const groups = getSkillGroups();
-  assert.deepEqual(Object.keys(groups).sort(), ['sdd', 'vibecoding']);
+  assert.deepEqual(Object.keys(groups).sort(), ['sdd']);
+
+  const skills = getSkillsForGroup('sdd');
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+    assert.ok(skills.includes(skillName), `${skillName} must be part of the sdd plugin`);
+  }
+  for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts']) {
+    assert.ok(!skills.includes(skillName), `${skillName} must not be part of the sdd plugin`);
+  }
 });
 
 test('only a real frontmatter flag marks a skill manual-only', () => {
@@ -69,7 +86,7 @@ test('a Codex install writes an explicit-invocation policy beside every manual-o
     version: '5.0.2'
   });
 
-  const installedSkills = [...getSkillsForGroup('sdd'), ...getSkillsForGroup('vibecoding')];
+  const installedSkills = getSkillsForGroup('sdd');
   const manualSkills = installedSkills.filter(
     (skillName) => hasDisableModelInvocation(path.join(skillsRoot, skillName))
   );
@@ -213,20 +230,22 @@ test('install uses the Claude CLI for MCP setup instead of editing config files 
   assert.equal(opencodeConfig.mcp.servers, undefined);
 });
 
-test('vibecoding install does not configure the Playwright MCP server', async () => {
-  const vibecodingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-vibecoding-'));
+test('the sdd plugin installs the moved workflow and vibecoding skills with their extra files', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-merged-skills-'));
 
   await installSelectedSkills({
     targetId: 'opencode',
-    plugins: ['vibecoding'],
+    plugins: ['sdd'],
     scope: 'project',
-    cwd: vibecodingRoot,
-    version: '1.0.2'
+    cwd: tempRoot,
+    version: '6.0.0'
   });
 
-  assert.ok(fs.existsSync(path.join(vibecodingRoot, '.opencode', 'skills', 'ask-first', 'SKILL.md')));
-  assert.ok(fs.existsSync(path.join(vibecodingRoot, '.opencode', 'skills', 'git-cleanup-playwright-artifacts', 'SKILL.md')));
-  assert.ok(!fs.existsSync(path.join(vibecodingRoot, 'opencode.json')));
+  const skillsRoot = path.join(tempRoot, '.opencode', 'skills');
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+    assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must be installed`);
+  }
+  assert.ok(fs.existsSync(path.join(skillsRoot, 'runbook', 'template.html')));
 });
 
 test('Cursor installs configure the Playwright MCP server', async () => {
@@ -412,56 +431,81 @@ test('an upgrade removes the skills a pre-4.0.0 install left behind', async () =
   assert.ok(fs.existsSync(path.join(skillsRoot, 'my-own-skill', 'SKILL.md')), 'skills that are not SDD skills must survive');
 
   const metadata = JSON.parse(fs.readFileSync(path.join(tempRoot, '.cursor', 'sdd.json'), 'utf8'));
-  const expectedSkills = [...getSkillsForGroup('sdd'), ...getSkillsForGroup('vibecoding')].sort();
+  const expectedSkills = getSkillsForGroup('sdd').sort();
   assert.equal(metadata.version, '4.0.0');
   assert.deepEqual(metadata.skills, expectedSkills);
 });
 
-test('a shrinking plugin selection removes the skills of the deselected plugins', async () => {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-shrink-'));
-  const skillsRoot = path.join(tempRoot, '.cursor', 'skills');
+test('an upgrade from a legacy vibecoding install keeps its skills and list counts them', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-legacy-vibecoding-'));
+  const cursorRoot = path.join(tempRoot, '.cursor');
+  const skillsRoot = path.join(cursorRoot, 'skills');
   const originalCwd = process.cwd();
-  const vibecodingSkills = getSkillsForGroup('vibecoding');
+  const legacySkills = ['afk', 'ask-first', 'merge'];
 
-  await installSelectedSkills({
-    targetId: 'cursor',
-    plugins: Object.keys(getSkillGroups()),
-    scope: 'project',
-    cwd: tempRoot,
-    version: '4.0.0'
-  });
+  for (const skillName of legacySkills) {
+    createSkillDirectory(skillsRoot, skillName);
+  }
 
-  assert.ok(fs.existsSync(path.join(skillsRoot, 'ask-first', 'SKILL.md')));
-
-  const result = await installSelectedSkills({
-    targetId: 'cursor',
-    plugins: ['sdd'],
-    scope: 'project',
-    cwd: tempRoot,
-    version: '4.0.0'
-  });
-
-  assert.deepEqual(result.removedSkills, vibecodingSkills);
-  assert.ok(!fs.existsSync(path.join(skillsRoot, 'ask-first')));
-  assert.ok(fs.existsSync(path.join(skillsRoot, 'deep-spec', 'SKILL.md')));
-
-  await installSelectedSkills({
-    targetId: 'cursor',
-    plugins: Object.keys(getSkillGroups()),
-    scope: 'project',
-    cwd: tempRoot,
-    version: '4.0.0'
-  });
+  fs.writeFileSync(path.join(cursorRoot, 'sdd.json'), JSON.stringify({
+    version: '5.1.1',
+    plugins: ['vibecoding'],
+    skills: legacySkills,
+    installedAt: '2026-01-01T00:00:00.000Z'
+  }, null, 2), 'utf8');
 
   try {
     process.chdir(tempRoot);
-    // The default selection is sdd only, so the vibecoding skills have to go again.
+    const listed = await run(['list']);
+    assert.match(listed, /vibecoding \(3\/3 skills\)/);
+
     const output = await run(['install', '--non-interactive', '--target', 'cursor']);
-    assert.match(output, new RegExp(`Removed ${vibecodingSkills.length} skill\\(s\\)`));
-    assert.match(output, /ask-first/);
+    assert.match(output, new RegExp(`Installed ${getSkillsForGroup('sdd').length} skills`));
+    assert.doesNotMatch(output, /Removed/);
   } finally {
     process.chdir(originalCwd);
   }
+
+  const metadata = JSON.parse(fs.readFileSync(path.join(cursorRoot, 'sdd.json'), 'utf8'));
+  assert.deepEqual(metadata.plugins, ['sdd']);
+  assert.deepEqual(metadata.skills, getSkillsForGroup('sdd').sort());
+
+  for (const skillName of [...legacySkills, 'deep-spec', 'runbook']) {
+    assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must survive the upgrade`);
+  }
+});
+
+test('an upgrade removes skills retired from the package', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-retired-skills-'));
+  const cursorRoot = path.join(tempRoot, '.cursor');
+  const skillsRoot = path.join(cursorRoot, 'skills');
+  const originalCwd = process.cwd();
+  const retired = ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts'];
+
+  for (const skillName of [...retired, 'commit']) {
+    createSkillDirectory(skillsRoot, skillName);
+  }
+
+  fs.writeFileSync(path.join(cursorRoot, 'sdd.json'), JSON.stringify({
+    version: '6.0.0',
+    plugins: ['sdd'],
+    skills: [...retired, 'commit'],
+    installedAt: '2026-01-01T00:00:00.000Z'
+  }, null, 2), 'utf8');
+
+  try {
+    process.chdir(tempRoot);
+    const output = await run(['install', '--non-interactive', '--target', 'cursor']);
+    assert.match(output, new RegExp(`Installed ${getSkillsForGroup('sdd').length} skills`));
+    assert.match(output, /Removed 3 skill\(s\)/);
+  } finally {
+    process.chdir(originalCwd);
+  }
+
+  for (const skillName of retired) {
+    assert.ok(!fs.existsSync(path.join(skillsRoot, skillName)), `${skillName} must be removed on upgrade`);
+  }
+  assert.ok(fs.existsSync(path.join(skillsRoot, 'commit', 'SKILL.md')));
 });
 
 test('cleanup never follows a path out of the install root', async () => {
@@ -551,7 +595,7 @@ test('uninstall removes the recorded skills, the metadata file, and the Playwrig
   const result = await uninstallSkills({ targetIds: ['cursor'], scope: 'project', cwd: tempRoot });
 
   assert.equal(result.foundInstallation, true);
-  assert.deepEqual(result.removedSkills, [...getSkillsForGroup('sdd'), ...getSkillsForGroup('vibecoding')].sort());
+  assert.deepEqual(result.removedSkills, getSkillsForGroup('sdd').sort());
   assert.equal(result.targets[0].removedMetadata, true);
   assert.equal(result.targets[0].mcp, 'removed');
   assert.ok(!fs.existsSync(path.join(tempRoot, '.cursor', 'sdd.json')));
@@ -654,7 +698,7 @@ test('uninstall --dry-run reports the cleanup without changing anything', async 
   const originalCwd = process.cwd();
   const originalUserProfile = process.env.USERPROFILE;
   const originalHome = process.env.HOME;
-  const expectedSkills = getSkillsForGroup('sdd').length + getSkillsForGroup('vibecoding').length;
+  const expectedSkills = getSkillsForGroup('sdd').length;
 
   await installSelectedSkills({
     targetId: 'cursor',
@@ -990,4 +1034,136 @@ test('a missing Claude CLI falls back to writing .mcp.json instead of failing', 
   assert.deepEqual(fallbackConfig.mcpServers.playwright, { command: 'npx', args: ['-y', '@playwright/mcp'] });
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /Claude CLI was not found/);
+});
+
+test('target selection toggles with keyboard, selects all or none, and requires a selection', () => {
+  let state = createTargetSelectionState();
+  const key = (name, extra = {}) => ({ name, ...extra });
+
+  state = applyTargetKey(state, key('return'));
+  assert.equal(state.done, undefined);
+  assert.match(state.message, /Select at least one target/);
+
+  state = applyTargetKey(state, key('down'));
+  state = applyTargetKey(state, key('space'));
+  assert.deepEqual([...state.selected], ['cursor']);
+
+  state = applyTargetKey(state, key('a'));
+  assert.equal(state.selected.size, 4);
+
+  state = applyTargetKey(state, key('a'));
+  assert.equal(state.selected.size, 0);
+
+  state = applyTargetKey(state, key('up'));
+  assert.equal(state.cursor, 0);
+
+  state = applyTargetKey(state, key('c', { ctrl: true }));
+  assert.equal(state.cancelled, true);
+});
+
+test('promptTargets selects multiple targets with arrow keys, space, and enter', async () => {
+  const input = new PassThrough();
+  let output = '';
+  const out = { write(chunk) { output += chunk; return true; } };
+  const pending = promptTargets(input, out);
+
+  input.write('\x1b[B'); // Cursor
+  input.write(' ');
+  input.write('\x1b[B'); // Codex
+  input.write('\x1b[B'); // OpenCode
+  input.write(' ');
+  input.write('\r');
+
+  assert.deepEqual(await pending, ['cursor', 'opencode']);
+  assert.match(output, /Select target\(s\):/);
+  assert.match(output, /\u25C9 Cursor/);
+  assert.match(output, /\u25C9 OpenCode/);
+  assert.match(output, /\u25CB Claude Code/);
+});
+
+test('promptTargets blocks an empty confirmation and A selects all', async () => {
+  const input = new PassThrough();
+  let output = '';
+  const out = { write(chunk) { output += chunk; return true; } };
+  const pending = promptTargets(input, out);
+
+  input.write('\r');
+  input.write('a');
+  input.write('\r');
+
+  assert.deepEqual(await pending, ['claude', 'cursor', 'codex', 'opencode']);
+  assert.match(output, /Select at least one target/);
+});
+
+test('promptTargets cancels cleanly on Ctrl+C', async () => {
+  const input = new PassThrough();
+  const out = { write() { return true; } };
+  const pending = promptTargets(input, out);
+
+  input.write('\u0003');
+
+  await assert.rejects(pending, (error) => error.name === 'AbortError' && error.code === 'ABORT_ERR');
+});
+
+test('the scope prompt labels the user scope as Global and confirmation lists targets', async () => {
+  const logs = [];
+  const originalLog = console.log;
+  console.log = (...args) => logs.push(args.join(' '));
+
+  try {
+    const rl = { question: async () => '2' };
+    assert.equal(await promptScope(rl), 'user');
+    assert.equal(await promptConfirmation(rl, ['cursor', 'opencode'], ['sdd'], 'project'), true);
+  } finally {
+    console.log = originalLog;
+  }
+
+  assert.ok(logs.includes('2. Global'));
+  assert.ok(logs.some((line) => line.includes('Cursor, OpenCode')));
+});
+
+test('interactive install with multiple targets installs every selected target', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-multi-target-'));
+  const originalCwd = process.cwd();
+  let asked = false;
+  let output;
+
+  try {
+    process.chdir(tempRoot);
+    output = await run(['install'], {
+      askInteractive: async () => {
+        asked = true;
+        return { targetIds: ['cursor', 'opencode'], plugins: ['sdd'], scope: 'project' };
+      }
+    });
+  } finally {
+    process.chdir(originalCwd);
+  }
+
+  assert.equal(asked, true);
+  const lines = output.trim().split('\n');
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].includes(path.join('.cursor', 'skills')));
+  assert.ok(lines[1].includes(path.join('.opencode', 'skills')));
+  assert.ok(fs.existsSync(path.join(tempRoot, '.cursor', 'skills', 'ask-first', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(tempRoot, '.opencode', 'skills', 'runbook', 'template.html')));
+});
+
+test('interactive install reports Ctrl+C and declined confirmation without a stack trace', async () => {
+  const aborted = await run(['install'], {
+    askInteractive: async () => {
+      const error = new Error('Aborted with Ctrl+C');
+      error.name = 'AbortError';
+      error.code = 'ABORT_ERR';
+      throw error;
+    }
+  });
+  assert.deepEqual(aborted, { stderr: 'Cancelled.\n', exitCode: 130 });
+
+  const declined = await run(['install'], {
+    askInteractive: async () => {
+      throw new PromptCancelledError('Installation cancelled.', 1);
+    }
+  });
+  assert.deepEqual(declined, { stderr: 'Installation cancelled.\n', exitCode: 1 });
 });
