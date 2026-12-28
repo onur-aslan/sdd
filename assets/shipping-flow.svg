@@ -31,8 +31,8 @@
     <!-- 4 · merge land mode -->
     <rect x="563" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
     <text x="577" y="78" font-size="13.5" font-weight="700" fill="#1f2328">4 &#183; merge --land</text>
-    <text x="577" y="102" font-size="10.5" font-weight="600" fill="#b4532a">fast-forward target</text>
-    <text x="577" y="124" font-size="10.5" fill="#57606a">delete branch + push</text>
+    <text x="577" y="102" font-size="10.5" font-weight="600" fill="#b4532a">PR/MR via gh/glab</text>
+    <text x="577" y="124" font-size="10.5" fill="#57606a">merge + sync + delete</text>
     <line x1="731" y1="100" x2="741" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
 
     <!-- 5 · runbook -->

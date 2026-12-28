@@ -305,11 +305,11 @@ For a change that is ready to ship, run the flow in this order:
 `/commit` → `/release` → `/merge <target>` → `/merge --land` → `/runbook <previous> <new>` → `/deploy <target> <previous>`
 
 `/commit` cleans up Playwright artifacts first, commits, and pushes when a remote exists. `/merge`
-builds a reviewable integration branch without touching the target, and `/merge --land` fast-forwards
-the target to that branch, deletes it, and pushes the target. `/runbook` and `/deploy` commit their
-generated documents (`docs/runbooks/` and `docs/deployments/`) and push them, so no files are left
-uncommitted. When a deployed problem shows up, `/incident` writes an evidence-based report and points
-back to `/bug-fix`.
+builds a reviewable integration branch without touching the target, and `/merge --land` lands it
+through `gh` or `glab` with a PR/MR, syncs the target and deletes the branch. `/runbook` and `/deploy`
+commit their generated documents (`docs/runbooks/` and `docs/deployments/`) and push them, so no
+files are left uncommitted. When a deployed problem shows up, `/incident` writes an evidence-based
+report and points back to `/bug-fix`.
 
 ![Shipping flow: commit, release, merge, merge --land, runbook, deploy](assets/shipping-flow.svg)
 
@@ -322,7 +322,7 @@ back to `/bug-fix`.
 | `deploy` | `/deploy <target> [<current>] [--lang <code>]` | Deploy a target commit, version, or release to a connected environment, backed by a runbook and a committed deployment record |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
 | `incident` | `/incident [<symptom>] [--lang <code>]` | Investigate a problem in a deployed environment read-only and write an evidence-based report for bug-fix |
-| `merge` | `/merge <branch> [target-branch]` or `/merge --land` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; `--land` fast-forwards the target to the integration branch, deletes it, and pushes when a remote exists |
+| `merge` | `/merge <branch> [target-branch]` or `/merge --land` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; `--land` opens and merges a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |
 | `release` | `/release [<version>] [--lang <code>]` | Prepare and tag a release with test and security checks, changelog and version updates, and publishing steps defined by the repo |
 | `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
 
@@ -336,16 +336,18 @@ command runs until you approve the plan, and success is never claimed without ve
 
 ### merge
 
-![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time, then merge --land fast-forwards the target](assets/merge-flow.svg)
+![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time, then merge --land lands it through gh or glab](assets/merge-flow.svg)
 
 `/merge <branch> [target-branch]` never touches the target. The merge is dry-run first, then built
-on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from the target,
-so landing it later is a fast-forward you control. `/merge --land` fast-forwards the target to that
-integration branch, deletes the integration branch, and pushes the target when a remote exists; it
-stops if the target has diverged and points back to `/merge`. The machine/human split is the safety
-story: riskless conflicts are resolved automatically, risky ones are put to you one at a time with
-options and a recommendation — every decision lands in a plan table you approve before the merge is
-built, and nothing is ever pushed by the merge itself.
+on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from the target.
+`/merge --land` lands that branch through the forge: it pushes the integration branch, opens and
+merges a PR (`gh`) or MR (`glab`) into the target, syncs the local target, and deletes the
+integration branch. If `gh` or `glab` is unavailable, it changes nothing and reports the steps you
+need to run; with no remote it fast-forwards the target locally. It stops if the target has diverged
+and points back to `/merge`, and it never force-pushes. The machine/human split is the safety story:
+riskless conflicts are resolved automatically, risky ones are put to you one at a time with options
+and a recommendation — every decision lands in a plan table you approve before the merge is built,
+and nothing is ever pushed by the merge itself.
 
 ### brainstorm
 

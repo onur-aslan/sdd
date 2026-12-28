@@ -1,13 +1,13 @@
 ---
 name: merge
-description: Merge a branch into a reviewable integration branch off the target — resolve conflicts there, then land the integration branch onto the target with --land. The target is left untouched by the merge itself.
+description: Merge a branch into a reviewable integration branch off the target — resolve conflicts there, then land the integration branch onto the target with --land through gh or glab. The target is left untouched by the merge itself.
 argument-hint: "<branch> [target-branch] [--lang <language>] | --land [<integration-branch>] [<target>] [--lang <language>]"
 disable-model-invocation: true
 ---
 
 # merge
 
-Merges the **source** branch from `$ARGUMENTS` with the **target** branch into a reviewable integration branch, reconciling conflicts on the way, and leaves the target branch itself untouched. With `--land`, fast-forwards the target to the existing integration branch, deletes the integration branch, and pushes the target when a remote exists.
+Merges the **source** branch from `$ARGUMENTS` with the **target** branch into a reviewable integration branch, reconciling conflicts on the way, and leaves the target branch itself untouched. With `--land`, lands the integration branch onto the target with a PR or MR via `gh` or `glab`; when those are unavailable it reports the steps the user needs to run.
 
 ## Input
 
@@ -48,11 +48,13 @@ flowchart TD
     B -- no --> Z1[Stop: ask the user to run /commit]
     B -- yes --> C{Target is an ancestor<br/>of the integration branch?}
     C -- no --> Z2[Stop: target has diverged, run /merge first]
-    C -- yes --> P[Show commits, deletion and push, ask approval]
+    C -- yes --> D{gh or glab ready<br/>for the remote?}
+    D -- no --> Z3[Change nothing: report the steps<br/>the user needs to run]
+    D -- yes --> P[Show the PR/MR plan, ask approval]
     P --> J{Approved?}
-    J -- no --> Z3[Stop: nothing was landed]
-    J -- yes --> L[Fast-forward target, delete integration branch]
-    L --> K[Push target when a remote exists; report]
+    J -- no --> Z4[Stop: nothing was landed]
+    J -- yes --> M[Push integration branch,<br/>open and merge PR/MR]
+    M --> K[Sync target from remote, delete branch, report]
 ```
 
 ## Rules
@@ -69,8 +71,8 @@ flowchart TD
 
 **Plan, then merge** — Show **every** decision — the ones you resolved and the ones the user chose — in a table: *Area / file | Status | Finding | Decision | Risky?* (`Risky?` is yes when the user decided, no when you did). Then wait for approval, and on approval build the merge on the integration branch.
 
-**After** — Report the integration branch and every resolution. Suggest `/merge --land` as the next step; landing is a fast-forward since the branch descends from the target.
+**After** — Report the integration branch and every resolution. Suggest `/merge --land` as the next step.
 
-**Land mode** — With `--land`, skip the dry-run and conflict resolution: the integration branch must descend from the target. Stop if the working tree is dirty (ask for `/commit`), if either ref is not a branch, or if the target has commits the integration branch lacks (point back to `/merge`). Show the integration branch, target, commits and files that will land, deletion of the integration branch, and the push that follows when a remote exists. Wait for approval. On approval check out the target, fast-forward it to the integration branch, delete the integration branch, and push the target when the repository has a remote (set upstream when missing; use the configured remote or `origin`, and ask if neither exists). Never force-push. If the push fails, report that the target advanced locally and the push failed. Report the result and suggest `/runbook <previous> <new>`.
+**Land mode** — With `--land`, skip the dry-run and conflict resolution: the integration branch must descend from the target. Stop if the working tree is dirty (ask for `/commit`), if either ref is not a branch, or if the target has commits the integration branch lacks (point back to `/merge`). With a GitHub or GitLab remote and `gh` or `glab` available and authenticated: show the PR/MR plan (integration branch, target, commits, files, title, body) and wait for approval; then push the integration branch, open and merge the PR/MR with a method the repository allows, sync the local target from the remote, delete the integration branch, and report the result suggesting `/runbook <previous> <new>`. Never force-push. If `gh`/`glab` is missing or not authenticated, or the remote is neither GitHub nor GitLab, change nothing and report the push, PR/MR and merge steps the user needs to run. When there is no remote, fast-forward the target locally, delete the integration branch, and report.
 
-**Limits** — In merge mode, never push and never touch the target branch; the only commits are the ones the merge itself writes on the integration branch, and what the merge breaks is fixed with it, never deferred as a follow-up. In land mode, never create a merge commit and never force-push.
+**Limits** — In merge mode, never push and never touch the target branch; the only commits are the ones the merge itself writes on the integration branch, and what the merge breaks is fixed with it, never deferred as a follow-up. In land mode, never force-push: when `gh`/`glab` cannot manage the landing, report the user's steps instead of pushing the target.
