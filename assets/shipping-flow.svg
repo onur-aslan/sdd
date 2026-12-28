@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 200" role="img" aria-labelledby="sf-title">
+  <title id="sf-title">Shipping flow: commit, release, merge, merge --land, runbook, deploy. Each skill hands off to the next; artifact-writing skills commit and push their output.</title>
+  <defs>
+    <marker id="sf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1108" height="198" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <!-- 1 · commit -->
+    <rect x="20" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="34" y="78" font-size="13.5" font-weight="700" fill="#1f2328">1 &#183; commit</text>
+    <text x="34" y="102" font-size="10.5" font-weight="600" fill="#0e7c8a">clean, commit, push</text>
+    <text x="34" y="124" font-size="10.5" fill="#57606a">Playwright artifacts first</text>
+    <line x1="188" y1="100" x2="198" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
+
+    <!-- 2 · release -->
+    <rect x="201" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="215" y="78" font-size="13.5" font-weight="700" fill="#1f2328">2 &#183; release</text>
+    <text x="215" y="102" font-size="10.5" font-weight="600" fill="#b4532a">checks, tag, publish</text>
+    <text x="215" y="124" font-size="10.5" fill="#57606a">changelog + version bump</text>
+    <line x1="369" y1="100" x2="379" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
+
+    <!-- 3 · merge -->
+    <rect x="382" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="396" y="78" font-size="13.5" font-weight="700" fill="#1f2328">3 &#183; merge</text>
+    <text x="396" y="102" font-size="10.5" font-weight="600" fill="#0e7c8a">integration branch</text>
+    <text x="396" y="124" font-size="10.5" fill="#57606a">conflicts resolved on it</text>
+    <line x1="550" y1="100" x2="560" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
+
+    <!-- 4 · merge land mode -->
+    <rect x="563" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="577" y="78" font-size="13.5" font-weight="700" fill="#1f2328">4 &#183; merge --land</text>
+    <text x="577" y="102" font-size="10.5" font-weight="600" fill="#b4532a">fast-forward target</text>
+    <text x="577" y="124" font-size="10.5" fill="#57606a">delete branch + push</text>
+    <line x1="731" y1="100" x2="741" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
+
+    <!-- 5 · runbook -->
+    <rect x="744" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#0e7c8a" stroke-width="2"/>
+    <text x="758" y="78" font-size="13.5" font-weight="700" fill="#1f2328">5 &#183; runbook</text>
+    <text x="758" y="102" font-size="10.5" font-weight="600" fill="#0e7c8a">HTML upgrade guide</text>
+    <text x="758" y="124" font-size="10.5" fill="#57606a">between two refs</text>
+    <line x1="912" y1="100" x2="922" y2="100" stroke="#57606a" stroke-width="2" marker-end="url(#sf-arrow)"/>
+
+    <!-- 6 · deploy -->
+    <rect x="925" y="45" width="165" height="110" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
+    <text x="939" y="78" font-size="13.5" font-weight="700" fill="#1f2328">6 &#183; deploy</text>
+    <text x="939" y="102" font-size="10.5" font-weight="600" fill="#b4532a">run + record</text>
+    <text x="939" y="124" font-size="10.5" fill="#57606a">docs/deployments/</text>
+  </g>
+</svg>

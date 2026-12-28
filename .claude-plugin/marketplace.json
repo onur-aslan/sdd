@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sdd-plugin-suite",
-  "description": "Spec-Driven Development (SDD) plugin suite — spec-driven workflows, release and deployment operations, and vibecoding utilities, from planning to implementation.",
+  "description": "Spec-Driven Development (SDD) plugin suite - spec-driven workflows, release and deployment operations, from planning to implementation.",
   "version": "6.0.0",
   "owner": {
     "name": "Onur ASLAN"
@@ -13,7 +13,6 @@
     "plan-driven",
     "sdd",
     "feature-development",
-    "vibecoding",
     "release",
     "deployment",
     "utility"
@@ -22,7 +21,7 @@
     {
       "name": "sdd",
       "version": "6.0.0",
-      "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Includes deep-spec, spec-to-task, feature-tdd, sdd-developer, bug-fix, load-project-features, brainstorm, commit, release, runbook, deploy, incident, history-to-rules, afk, ask-first, merge, and git-cleanup-playwright-artifacts skills.",
+      "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Includes deep-spec, sdd-developer, bug-fix, load-project-features, brainstorm, commit, release, merge, runbook, deploy, incident, history-to-rules, afk, and ask-first skills.",
       "author": {
         "name": "Onur ASLAN"
       },
@@ -34,11 +33,9 @@
         "spec-driven",
         "plan-driven",
         "feature-development",
-        "tdd",
         "development-workflow",
         "bug-fix",
         "project-discovery",
-        "vibecoding",
         "release",
         "deployment",
         "runbook",

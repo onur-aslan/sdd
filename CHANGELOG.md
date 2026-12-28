@@ -7,19 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [6.0.0] - 2026-12-28
 
 ### Added
-- Seven new workflow skills in `sdd`: `brainstorm` explores options before a spec and can write a handoff under `docs/handoffs/`; `commit` reviews changes and makes clean commits (`--branch`, `--push`); `release` prepares and tags a release with test and security checks, changelog and version updates; `runbook` generates a self-contained HTML upgrade or install runbook between two refs (`--lang`, `--install`); `deploy` runs a runbook-backed deployment and records it under `docs/deployments/`; `incident` investigates a deployed environment read-only and writes an evidence-based report under `docs/incidents/`; `history-to-rules` turns repeated past-session asks and corrections into concise agent instruction files.
+- Seven new workflow skills in `sdd`: `brainstorm` explores options before a spec and can write a handoff under `docs/handoffs/`; `commit` reviews changes, cleans Playwright artifacts, makes clean commits (`--branch`), and pushes when a remote exists; `release` prepares and tags a release with test and security checks, changelog and version updates, and runs repo-defined publishing steps after approval; `runbook` generates a self-contained HTML upgrade or install runbook between two refs (`--lang`, `--install`); `deploy` runs a runbook-backed deployment and records it under `docs/deployments/`; `incident` investigates a deployed environment read-only and writes an evidence-based report under `docs/incidents/`; `history-to-rules` turns repeated past-session asks and corrections into concise agent instruction files.
+- End-to-end shipping flow across skills: `/commit` → `/release` → `/merge <target>` → `/merge --land` → `/runbook <previous> <new>` → `/deploy <target> <previous>`, followed by `/incident` → `/bug-fix` when a deployed problem appears. Each skill suggests the next step.
+- `merge --land`: fast-forwards the target to a `merge` integration branch, deletes the integration branch, and pushes the target when a remote exists.
 
 ### Changed
 - Merged the `vibecoding` plugin into `sdd`. All skills now live under `sdd/skills/`; the `vibecoding` plugin, its manifest and marketplace entry were removed, and the installer no longer prompts for a plugin selection when only one plugin ships.
 - `sdd list` keeps counting skills recorded in older metadata that still lists the removed `vibecoding` plugin.
+- `commit` now always pushes after committing when a remote exists (`--push` was removed), also pushes existing unpushed commits, and cleans up Playwright artifacts first.
+- `release` now stops when the working tree is dirty instead of releasing around uncommitted changes, suggests `/commit` for dirty trees and `/merge` next, and executes and verifies repo-defined publishing steps (for example a GitHub Release-triggered npm publish) after approval.
+- `runbook`, `deploy`, `incident`, `brainstorm` handoffs and `history-to-rules` commit only the files they generate and push them when a remote exists; `deploy` records every deployment, including failures and rollbacks.
+- `merge`, `release`, `sdd-developer`, `bug-fix` (text mode) and `load-project-features` now point to the next skill in the flow; `deep-spec` recommends only `/sdd-developer`.
 - `ask-first` persistence wording now states that only an explicit instruction disables the mode; the redundant Goal section was removed.
-- `release` now stops when the working tree is dirty instead of releasing around uncommitted changes.
 - Interactive `sdd install` now offers a keyboard-driven multi-target selection (↑/↓, Space, `A` all/none, Enter), labels the user scope as `Global`, and exits cleanly on Ctrl+C without printing a stack trace.
 - `runbook` fills `{{lang}}` on the template's `html` element, translates all visible template text including the copy button labels, and drops template comments from the output.
 - Bumped the package, `plugin.json`, and marketplace metadata to `6.0.0`.
 
 ### Removed
-- The `vibecoding` plugin. Its `afk`, `ask-first`, `merge`, and `git-cleanup-playwright-artifacts` skills ship as part of `sdd`.
+- The `vibecoding` plugin. Its `afk`, `ask-first`, and `merge` skills ship as part of `sdd`.
+- `feature-tdd` and `spec-to-task`; `sdd-developer` is the single implementation pipeline.
+- `git-cleanup-playwright-artifacts`; Playwright artifact cleanup now lives in `commit`.
+- The installer prunes `feature-tdd`, `spec-to-task` and `git-cleanup-playwright-artifacts` from existing installations, and the two-branch `assets/build-pipeline.svg` image was removed.
 
 ## [5.1.1] - 2026-12-24
 

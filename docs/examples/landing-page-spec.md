@@ -27,7 +27,7 @@ A single static landing page about spec-driven development, served by GitHub Pag
 
 **SP-7 — Page contains four sections, in order: hero with install, pipeline (four cards), sample `spec.md` excerpt, footer**
 
-**SP-8 — Pipeline cards are Ask (`deep-spec`), Build (`sdd-developer` / `feature-tdd`), Fix (`bug-fix`), Discover (`load-project-features`)**
+**SP-8 — Pipeline cards are Ask (`deep-spec`), Build (`sdd-developer`), Fix (`bug-fix`), Discover (`load-project-features`)**
 
 **SP-9 — Footer links to the GitHub repository and the npm package and states the MIT license**
 
