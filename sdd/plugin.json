@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sdd",
   "version": "6.0.0",
-  "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations: deep-spec interviews, the one-shot sdd-developer pipeline, a domain-agnostic bug-fix workflow, E2E verification, brainstorming, commits with Playwright artifact cleanup, releases, upgrade runbooks, deployments, incident investigation, history-to-rules, plus AFK execution, ask-first approval mode, safe branch merging, and fast-forward landing with merge --land.",
+  "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations: deep-spec interviews, the one-shot sdd-developer pipeline, a domain-agnostic bug-fix workflow, E2E verification, brainstorming, commits with Playwright artifact cleanup, releases, upgrade runbooks, deployments, incident investigation, history-to-rules, plus AFK execution, ask-first approval mode, safe branch merging, and PR/MR landing with merge --land via gh or glab.",
   "author": {
     "name": "Onur ASLAN"
   },
