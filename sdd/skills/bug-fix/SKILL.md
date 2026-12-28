@@ -66,3 +66,7 @@ flowchart TD
 
 - Default (`text`): summarize the root cause, changes made, attempts used in each phase, verification results, and unresolved issues or limitations.
 - With `--output json`: after a verified fix, commit the changed files as described in the rules, then read `references/json-output.md` immediately before writing the final response and return exactly one JSON object that matches its schema. Do not add prose or Markdown fences around it.
+
+## Next Step
+
+In text mode, suggest `/commit` after a verified fix.

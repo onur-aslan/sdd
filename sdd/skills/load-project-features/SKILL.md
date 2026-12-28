@@ -57,3 +57,9 @@ Wait for all subagents to complete.
 **Announce:** "Step 5: Spec generation complete"
 
 Report to the user.
+
+---
+
+## Next Step
+
+Suggest `/commit` to commit the generated specs.

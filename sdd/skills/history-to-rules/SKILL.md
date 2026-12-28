@@ -12,4 +12,4 @@ disable-model-invocation: true
 4. Write it briefly in `AGENTS.md`. If `CLAUDE.md` exists, keep it, reference `AGENTS.md` with `@AGENTS.md`, and leave only Claude-specific or model-specific rules there. Model-specific rules go in that agent's own file; if there is none, label them in `AGENTS.md`.
 5. Update existing files without discarding the team's rules.
 6. Never include secrets or raw session quotes.
-7. Show the changes and their sources, and write after approval.
+7. Show the changes and their sources, and write after approval. Then commit only the files you changed and push when the repository has a remote, following the commit rules in `/commit`.

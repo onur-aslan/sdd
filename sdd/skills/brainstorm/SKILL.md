@@ -25,4 +25,6 @@ Run this flow iteratively, not one-shot: each turn, take one point further and l
 
 Write `docs/handoffs/<date>-<topic>.md`: question and context, decision (or "undecided"), options and why they were rejected, assumptions marked as unverified, open questions, next step. Include a diagram of the chosen option. It must be understandable without this conversation. Mark what is decided and what is open, so the next session neither reopens decisions nor treats open points as settled.
 
-After writing it, suggest one next step as a ready-to-run command referencing the handoff: an approval-first implementation (e.g. `/ask-first`) for small changes, a spec session (e.g. `/deep-spec`) for large ones.
+Show the handoff and wait for approval, then commit only the handoff file and push when the repository has a remote, following the commit rules in `/commit`.
+
+After committing, suggest one next step as a ready-to-run command referencing the handoff: an approval-first implementation (e.g. `/ask-first`) for small changes, a spec session (e.g. `/deep-spec`) for large ones.
