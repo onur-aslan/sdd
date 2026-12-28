@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `sdd list` keeps counting skills recorded in older metadata that still lists the removed `vibecoding` plugin.
 - `ask-first` persistence wording now states that only an explicit instruction disables the mode; the redundant Goal section was removed.
 - `release` now stops when the working tree is dirty instead of releasing around uncommitted changes.
+- Interactive `sdd install` now offers a keyboard-driven multi-target selection (↑/↓, Space, `A` all/none, Enter), labels the user scope as `Global`, and exits cleanly on Ctrl+C without printing a stack trace.
 - `runbook` fills `{{lang}}` on the template's `html` element, translates all visible template text including the copy button labels, and drops template comments from the output.
 - Bumped the package, `plugin.json`, and marketplace metadata to `6.0.0`.
 
