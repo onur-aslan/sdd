@@ -177,9 +177,9 @@ wrong tool for a 40-line change.
 
 ## Installation
 
-The installer copies skills into your agent's directory; it never clones the repository. Selecting
-the `sdd` plugin also registers the Playwright MCP server for that target (Claude Code is configured
-through `claude mcp add`). Installing `vibecoding` alone registers no MCP server.
+The installer copies skills into your agent's directory; it never clones the repository. It also
+registers the Playwright MCP server for that target (Claude Code is configured through
+`claude mcp add`).
 
 ### Option 1: npm package (recommended)
 
@@ -238,12 +238,11 @@ Update and uninstall behavior in detail — including Codex policy files and oth
 
 ---
 
-## Plugins
+## Plugin
 
 | Plugin | Description |
 | --- | --- |
-| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, plus a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop |
-| [**Vibecoding**](vibecoding/) | Autonomous AFK execution, working conventions, safe Git branch merging, and Playwright artifact cleanup |
+| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop, release and deployment operations, and vibecoding utilities |
 
 ## sdd Plugin
 
@@ -270,9 +269,8 @@ Two entry points, chosen by what you are about to do.
 Reproduces the bug, diagnoses it, and commits only a fix that survived verification. For a backlog of
 issues, use `sdd fix-bugs` below.
 
-Prefer to approve each step yourself? Enable `/ask-first` from the
-[vibecoding](#vibecoding-plugin) plugin — [the full flow](#ask-first) puts every state-changing
-step behind your approval.
+Prefer to approve each step yourself? Enable `/ask-first` — [the full flow](#ask-first) puts every
+state-changing step behind your approval.
 
 ### Batch Bug Fixing from an Issue Tracker
 
@@ -315,11 +313,11 @@ Run `sdd fix-bugs --help` for every flag, or see the examples, the
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
 | `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
 
----
+### Workflow and Utility Skills
 
-## Vibecoding Plugin
-
-### Core Skills
+The workflow skills cover the loop around the spec: `/brainstorm` explores options before a spec,
+`/commit`, `/release`, `/runbook`, `/deploy`, and `/incident` cover shipping and operations, and
+`/history-to-rules` turns repeated corrections into project instructions.
 
 | Skill | Command | Description |
 | --- | --- | --- |
@@ -327,6 +325,13 @@ Run `sdd fix-bugs --help` for every flag, or see the examples, the
 | `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
 | `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time |
 | `git-cleanup-playwright-artifacts` | `/git-cleanup-playwright-artifacts` | Clean up Playwright screenshots and test artifacts |
+| `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
+| `commit` | `/commit [--branch [<name>]] [--push]` | Review current changes and commit them as clean, well-described commits |
+| `deploy` | `/deploy <target> [<current>] [--lang <code>]` | Deploy a target commit, version, or release to a connected environment, backed by a runbook and a deployment record |
+| `incident` | `/incident [<symptom>] [--lang <code>]` | Investigate a problem in a deployed environment read-only and write an evidence-based report for bug-fix |
+| `release` | `/release [<version>] [--lang <code>]` | Prepare and tag a release with test and security checks, changelog and version updates |
+| `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
+| `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
 
 ### ask-first
 

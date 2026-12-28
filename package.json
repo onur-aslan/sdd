@@ -1,6 +1,6 @@
 {
   "name": "@onuraslan/sdd",
-  "version": "5.1.1",
+  "version": "6.0.0",
   "type": "module",
   "description": "Spec-Driven Development skill package and interactive installer for AI coding agents.",
   "keywords": [
@@ -25,7 +25,6 @@
     "bin",
     "cli",
     "sdd",
-    "vibecoding",
     "README.md",
     "LICENSE"
   ],

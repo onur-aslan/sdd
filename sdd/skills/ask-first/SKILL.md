@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Persistence
 
-AskFirst is a persistent session mode. Once enabled, it remains active for the entire session until the user explicitly disables it (for example, by saying "stop askfirst" or "normal mode").
+AskFirst stays active for the whole session, across topic changes and long context. Only an explicit instruction from the user (e.g. "stop askfirst" or "normal mode") disables it. A task request or implied intent does not. If uncertain, keep it active.
 
 ## While active
 
@@ -30,7 +30,3 @@ Never perform work outside the last explicitly approved plan.
 - Verify against the approved plan and acceptance criteria using appropriate tools, such as Playwright MCP, Python, curl, CLI, tests, logs, and build tools.
 - Fix and re-verify within the approved plan; otherwise, request re-approval.
 - Never claim unverified success.
-
-## Goal
-
-Maintain a shared understanding with the user throughout the entire session. Every implementation must be based on an explicitly approved plan, and every plan change requires a new approval before proceeding.

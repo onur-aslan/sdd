@@ -9,11 +9,6 @@ export const skillGroups = {
     id: 'sdd',
     name: 'SDD',
     pluginRoot: path.join(packageRoot, 'sdd')
-  },
-  vibecoding: {
-    id: 'vibecoding',
-    name: 'Vibecoding',
-    pluginRoot: path.join(packageRoot, 'vibecoding')
   }
 };
 

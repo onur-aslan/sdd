@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sdd-plugin-suite",
-  "description": "Spec-Driven Development (SDD) plugin suite — core workflows and vibecoding utilities, from planning to implementation.",
-  "version": "5.1.1",
+  "description": "Spec-Driven Development (SDD) plugin suite — spec-driven workflows, release and deployment operations, and vibecoding utilities, from planning to implementation.",
+  "version": "6.0.0",
   "owner": {
     "name": "Onur ASLAN"
   },
@@ -14,13 +14,15 @@
     "sdd",
     "feature-development",
     "vibecoding",
+    "release",
+    "deployment",
     "utility"
   ],
   "plugins": [
     {
       "name": "sdd",
-      "version": "5.1.1",
-      "description": "Core SDD workflow - spec-driven development from planning to implementation. Includes deep-spec, spec-to-task, feature-tdd, sdd-developer, bug-fix, and load-project-features skills.",
+      "version": "6.0.0",
+      "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Includes deep-spec, spec-to-task, feature-tdd, sdd-developer, bug-fix, load-project-features, brainstorm, commit, release, runbook, deploy, incident, history-to-rules, afk, ask-first, merge, and git-cleanup-playwright-artifacts skills.",
       "author": {
         "name": "Onur ASLAN"
       },
@@ -35,23 +37,12 @@
         "tdd",
         "development-workflow",
         "bug-fix",
-        "project-discovery"
-      ]
-    },
-    {
-      "name": "vibecoding",
-      "version": "5.1.1",
-      "description": "Vibecoding utilities for autonomous AFK execution, working conventions, safe Git branch merging, and Playwright artifact cleanup. Includes afk, ask-first, merge, and git-cleanup-playwright-artifacts skills.",
-      "author": {
-        "name": "Onur ASLAN"
-      },
-      "source": "./vibecoding",
-      "category": "utilities",
-      "homepage": "https://github.com/onur-aslan/sdd",
-      "license": "MIT",
-      "keywords": [
+        "project-discovery",
         "vibecoding",
-        "utility",
+        "release",
+        "deployment",
+        "runbook",
+        "incident",
         "code-quality",
         "playwright"
       ]

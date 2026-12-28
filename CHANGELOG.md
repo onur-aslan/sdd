@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-28
+
+### Added
+- Seven new workflow skills in `sdd`: `brainstorm` explores options before a spec and can write a handoff under `docs/handoffs/`; `commit` reviews changes and makes clean commits (`--branch`, `--push`); `release` prepares and tags a release with test and security checks, changelog and version updates; `runbook` generates a self-contained HTML upgrade or install runbook between two refs (`--lang`, `--install`); `deploy` runs a runbook-backed deployment and records it under `docs/deployments/`; `incident` investigates a deployed environment read-only and writes an evidence-based report under `docs/incidents/`; `history-to-rules` turns repeated past-session asks and corrections into concise agent instruction files.
+
+### Changed
+- Merged the `vibecoding` plugin into `sdd`. All skills now live under `sdd/skills/`; the `vibecoding` plugin, its manifest and marketplace entry were removed, and the installer no longer prompts for a plugin selection when only one plugin ships.
+- `sdd list` keeps counting skills recorded in older metadata that still lists the removed `vibecoding` plugin.
+- `ask-first` persistence wording now states that only an explicit instruction disables the mode; the redundant Goal section was removed.
+- `release` now stops when the working tree is dirty instead of releasing around uncommitted changes.
+- `runbook` fills `{{lang}}` on the template's `html` element, translates all visible template text including the copy button labels, and drops template comments from the output.
+- Bumped the package, `plugin.json`, and marketplace metadata to `6.0.0`.
+
+### Removed
+- The `vibecoding` plugin. Its `afk`, `ask-first`, `merge`, and `git-cleanup-playwright-artifacts` skills ship as part of `sdd`.
+
 ## [5.1.1] - 2026-12-24
 
 ### Changed
