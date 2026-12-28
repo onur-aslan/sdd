@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.1] - 2026-12-28
+
+### Changed
+- `merge --land` now lands the integration branch through `gh` or `glab`: it pushes the integration branch, opens and merges a PR/MR with a method the repository allows, syncs the local target from the remote, and deletes the integration branch. When `gh`/`glab` is unavailable or the remote is not GitHub/GitLab it changes nothing and reports the steps the user needs to run; with no remote it fast-forwards the target locally. Never force-pushes.
+- Updated the README merge description, the merge/shipping flow diagrams, and the plugin metadata to match.
+
 ## [6.0.0] - 2026-12-28
 
 ### Added
