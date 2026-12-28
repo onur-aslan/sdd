@@ -37,8 +37,11 @@ test('skill groups cover sdd only and include the merged workflow skills', () =>
   assert.deepEqual(Object.keys(groups).sort(), ['sdd']);
 
   const skills = getSkillsForGroup('sdd');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'git-cleanup-playwright-artifacts', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
     assert.ok(skills.includes(skillName), `${skillName} must be part of the sdd plugin`);
+  }
+  for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts']) {
+    assert.ok(!skills.includes(skillName), `${skillName} must not be part of the sdd plugin`);
   }
 });
 
@@ -239,7 +242,7 @@ test('the sdd plugin installs the moved workflow and vibecoding skills with thei
   });
 
   const skillsRoot = path.join(tempRoot, '.opencode', 'skills');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'git-cleanup-playwright-artifacts', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
     assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must be installed`);
   }
   assert.ok(fs.existsSync(path.join(skillsRoot, 'runbook', 'template.html')));
@@ -438,7 +441,7 @@ test('an upgrade from a legacy vibecoding install keeps its skills and list coun
   const cursorRoot = path.join(tempRoot, '.cursor');
   const skillsRoot = path.join(cursorRoot, 'skills');
   const originalCwd = process.cwd();
-  const legacySkills = ['afk', 'ask-first', 'git-cleanup-playwright-artifacts', 'merge'];
+  const legacySkills = ['afk', 'ask-first', 'merge'];
 
   for (const skillName of legacySkills) {
     createSkillDirectory(skillsRoot, skillName);
@@ -454,7 +457,7 @@ test('an upgrade from a legacy vibecoding install keeps its skills and list coun
   try {
     process.chdir(tempRoot);
     const listed = await run(['list']);
-    assert.match(listed, /vibecoding \(4\/4 skills\)/);
+    assert.match(listed, /vibecoding \(3\/3 skills\)/);
 
     const output = await run(['install', '--non-interactive', '--target', 'cursor']);
     assert.match(output, new RegExp(`Installed ${getSkillsForGroup('sdd').length} skills`));
@@ -470,6 +473,39 @@ test('an upgrade from a legacy vibecoding install keeps its skills and list coun
   for (const skillName of [...legacySkills, 'deep-spec', 'runbook']) {
     assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must survive the upgrade`);
   }
+});
+
+test('an upgrade removes skills retired from the package', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-retired-skills-'));
+  const cursorRoot = path.join(tempRoot, '.cursor');
+  const skillsRoot = path.join(cursorRoot, 'skills');
+  const originalCwd = process.cwd();
+  const retired = ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts'];
+
+  for (const skillName of [...retired, 'commit']) {
+    createSkillDirectory(skillsRoot, skillName);
+  }
+
+  fs.writeFileSync(path.join(cursorRoot, 'sdd.json'), JSON.stringify({
+    version: '6.0.0',
+    plugins: ['sdd'],
+    skills: [...retired, 'commit'],
+    installedAt: '2026-01-01T00:00:00.000Z'
+  }, null, 2), 'utf8');
+
+  try {
+    process.chdir(tempRoot);
+    const output = await run(['install', '--non-interactive', '--target', 'cursor']);
+    assert.match(output, new RegExp(`Installed ${getSkillsForGroup('sdd').length} skills`));
+    assert.match(output, /Removed 3 skill\(s\)/);
+  } finally {
+    process.chdir(originalCwd);
+  }
+
+  for (const skillName of retired) {
+    assert.ok(!fs.existsSync(path.join(skillsRoot, skillName)), `${skillName} must be removed on upgrade`);
+  }
+  assert.ok(fs.existsSync(path.join(skillsRoot, 'commit', 'SKILL.md')));
 });
 
 test('cleanup never follows a path out of the install root', async () => {

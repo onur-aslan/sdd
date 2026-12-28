@@ -29,8 +29,11 @@ const skillsRetiredAfterFourOh = [
   'design-decisions',
   'enhancement',
   'feature-e2e-verifier',
+  'feature-tdd',
+  'git-cleanup-playwright-artifacts',
   'glossary-builder',
   'grounded-mode',
+  'spec-to-task',
   'ui-prompt',
   'using-glossary'
 ];
