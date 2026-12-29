@@ -39,7 +39,7 @@ test('skill groups cover sdd only and include the merged workflow skills', () =>
   assert.deepEqual(Object.keys(groups).sort(), ['sdd']);
 
   const skills = getSkillsForGroup('sdd');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'history-to-rules', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'history-to-rules', 'runbook']) {
     assert.ok(skills.includes(skillName), `${skillName} must be part of the sdd plugin`);
   }
   for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts', 'deploy', 'incident', 'release']) {
@@ -244,7 +244,7 @@ test('the sdd plugin installs the moved workflow and vibecoding skills with thei
   });
 
   const skillsRoot = path.join(tempRoot, '.opencode', 'skills');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'history-to-rules', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'history-to-rules', 'runbook']) {
     assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must be installed`);
   }
   assert.ok(fs.existsSync(path.join(skillsRoot, 'runbook', 'template.html')));
