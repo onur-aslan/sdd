@@ -12,7 +12,9 @@ import { installSelectedSkills } from '../cli/install.js';
 import { uninstallSkills } from '../cli/uninstall.js';
 import {
   PromptCancelledError,
+  applyScopeKey,
   applyTargetKey,
+  createScopeSelectionState,
   createTargetSelectionState,
   promptConfirmation,
   promptScope,
@@ -1036,24 +1038,28 @@ test('a missing Claude CLI falls back to writing .mcp.json instead of failing', 
   assert.match(warnings[0], /Claude CLI was not found/);
 });
 
-test('target selection toggles with keyboard, selects all or none, and requires a selection', () => {
+test('target selection starts with every target selected, toggles, selects all or none, and requires a selection', () => {
   let state = createTargetSelectionState();
   const key = (name, extra = {}) => ({ name, ...extra });
+
+  assert.deepEqual([...state.selected], ['claude', 'cursor', 'codex', 'opencode']);
+  state = applyTargetKey(state, key('space'));
+  assert.equal(state.selected.has('claude'), false);
+  state = applyTargetKey(state, key('a'));
+  assert.equal(state.selected.size, 4);
+  state = applyTargetKey(state, key('a'));
+  assert.equal(state.selected.size, 0);
 
   state = applyTargetKey(state, key('return'));
   assert.equal(state.done, undefined);
   assert.match(state.message, /Select at least one target/);
 
-  state = applyTargetKey(state, key('down'));
-  state = applyTargetKey(state, key('space'));
-  assert.deepEqual([...state.selected], ['cursor']);
-
   state = applyTargetKey(state, key('a'));
   assert.equal(state.selected.size, 4);
-
-  state = applyTargetKey(state, key('a'));
-  assert.equal(state.selected.size, 0);
-
+  state = applyTargetKey(state, key('down'));
+  state = applyTargetKey(state, key('space'));
+  assert.equal(state.selected.size, 3);
+  assert.equal(state.cursor, 1);
   state = applyTargetKey(state, key('up'));
   assert.equal(state.cursor, 0);
 
@@ -1067,11 +1073,10 @@ test('promptTargets selects multiple targets with arrow keys, space, and enter',
   const out = { write(chunk) { output += chunk; return true; } };
   const pending = promptTargets(input, out);
 
+  input.write(' '); // Claude Code off
   input.write('\x1b[B'); // Cursor
-  input.write(' ');
   input.write('\x1b[B'); // Codex
-  input.write('\x1b[B'); // OpenCode
-  input.write(' ');
+  input.write(' '); // Codex off
   input.write('\r');
 
   assert.deepEqual(await pending, ['cursor', 'opencode']);
@@ -1079,6 +1084,7 @@ test('promptTargets selects multiple targets with arrow keys, space, and enter',
   assert.match(output, /\u25C9 Cursor/);
   assert.match(output, /\u25C9 OpenCode/);
   assert.match(output, /\u25CB Claude Code/);
+  assert.match(output, /\u25CB Codex/);
 });
 
 test('promptTargets blocks an empty confirmation and A selects all', async () => {
@@ -1087,8 +1093,9 @@ test('promptTargets blocks an empty confirmation and A selects all', async () =>
   const out = { write(chunk) { output += chunk; return true; } };
   const pending = promptTargets(input, out);
 
+  input.write('a'); // none
   input.write('\r');
-  input.write('a');
+  input.write('a'); // all
   input.write('\r');
 
   assert.deepEqual(await pending, ['claude', 'cursor', 'codex', 'opencode']);
@@ -1105,20 +1112,51 @@ test('promptTargets cancels cleanly on Ctrl+C', async () => {
   await assert.rejects(pending, (error) => error.name === 'AbortError' && error.code === 'ABORT_ERR');
 });
 
-test('the scope prompt labels the user scope as Global and confirmation lists targets', async () => {
+test('the scope prompt defaults to Global and moves like a radio button', async () => {
+  let state = createScopeSelectionState();
+  assert.equal(state.selected, 'user');
+  state = applyScopeKey(state, { name: 'down' });
+  assert.equal(state.selected, 'project');
+  state = applyScopeKey(state, { name: 'up' });
+  assert.equal(state.selected, 'user');
+  state = applyScopeKey(state, { name: 'return' });
+  assert.equal(state.done, true);
+
+  const input = new PassThrough();
+  let output = '';
+  const out = { write(chunk) { output += chunk; return true; } };
+  const pending = promptScope(input, out);
+  input.write('\r');
+
+  assert.equal(await pending, 'user');
+  assert.match(output, /Where should SDD be installed\?/);
+  assert.match(output, /\u25C9 Global/);
+  assert.match(output, /\u25CB Current project/);
+
+  const input2 = new PassThrough();
+  let output2 = '';
+  const out2 = { write(chunk) { output2 += chunk; return true; } };
+  const pending2 = promptScope(input2, out2);
+  input2.write('\x1b[B');
+  input2.write('\r');
+
+  assert.equal(await pending2, 'project');
+  assert.match(output2, /\u25CB Global/);
+  assert.match(output2, /\u25C9 Current project/);
+});
+
+test('confirmation lists targets', async () => {
   const logs = [];
   const originalLog = console.log;
   console.log = (...args) => logs.push(args.join(' '));
 
   try {
-    const rl = { question: async () => '2' };
-    assert.equal(await promptScope(rl), 'user');
+    const rl = { question: async () => 'y' };
     assert.equal(await promptConfirmation(rl, ['cursor', 'opencode'], ['sdd'], 'project'), true);
   } finally {
     console.log = originalLog;
   }
 
-  assert.ok(logs.includes('2. Global'));
   assert.ok(logs.some((line) => line.includes('Cursor, OpenCode')));
 });
 

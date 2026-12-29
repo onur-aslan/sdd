@@ -12,12 +12,14 @@ export class PromptCancelledError extends Error {
 }
 
 const targetHint = '↑/↓ move · Space toggle · A all/none · Enter confirm';
+const scopeHint = '↑/↓ move · Enter confirm';
 
 export function createTargetSelectionState() {
+  const entries = Object.values(targets);
   return {
-    entries: Object.values(targets),
+    entries,
     cursor: 0,
-    selected: new Set(),
+    selected: new Set(entries.map((entry) => entry.id)),
     message: ''
   };
 }
@@ -78,11 +80,11 @@ export function renderTargetSelection(state) {
   return `${lines.join('\n')}\n`;
 }
 
-export async function promptTargets(input = process.stdin, output = process.stdout) {
-  let state = createTargetSelectionState();
+function runKeyPrompt({ input, output, initialState, applyKey, render, resolve }) {
+  let state = initialState;
   const lineCount = state.entries.length + 2;
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolvePromise, reject) => {
     let rendered = false;
 
     const clearBlock = () => {
@@ -92,7 +94,7 @@ export async function promptTargets(input = process.stdin, output = process.stdo
     };
     const paint = () => {
       clearBlock();
-      output.write(renderTargetSelection(state));
+      output.write(render(state));
       rendered = true;
     };
     const cleanup = () => {
@@ -108,11 +110,11 @@ export async function promptTargets(input = process.stdin, output = process.stdo
       if (error) {
         reject(error);
       } else {
-        resolve(value);
+        resolvePromise(value);
       }
     };
     const onKeypress = (sequence, key = {}) => {
-      state = applyTargetKey(state, key);
+      state = applyKey(state, key);
 
       if (state.cancelled) {
         const error = new Error('Aborted with Ctrl+C');
@@ -123,7 +125,7 @@ export async function promptTargets(input = process.stdin, output = process.stdo
       }
 
       if (state.done) {
-        finish(null, state.entries.filter((entry) => state.selected.has(entry.id)).map((entry) => entry.id));
+        finish(null, resolve(state));
         return;
       }
 
@@ -138,6 +140,19 @@ export async function promptTargets(input = process.stdin, output = process.stdo
     input.resume();
     emitKeypressEvents(input);
     input.on('keypress', onKeypress);
+  });
+}
+
+export async function promptTargets(input = process.stdin, output = process.stdout) {
+  return runKeyPrompt({
+    input,
+    output,
+    initialState: createTargetSelectionState(),
+    applyKey: applyTargetKey,
+    render: renderTargetSelection,
+    resolve: (state) => state.entries
+      .filter((entry) => state.selected.has(entry.id))
+      .map((entry) => entry.id)
   });
 }
 
@@ -179,18 +194,64 @@ export async function promptPluginSelection(rl) {
   return [...selected];
 }
 
-export async function promptScope(rl) {
-  console.log('\nWhere should SDD be installed?');
-  console.log('1. Current project');
-  console.log('2. Global');
-  const answer = await rl.question('Choose a location [1-2]: ');
-  const value = Number.parseInt(answer, 10);
+export function createScopeSelectionState() {
+  return {
+    entries: [
+      { id: 'user', name: 'Global' },
+      { id: 'project', name: 'Current project' }
+    ],
+    cursor: 0,
+    selected: 'user',
+    message: ''
+  };
+}
 
-  if (value === 2) {
-    return 'user';
+export function applyScopeKey(state, key = {}) {
+  const next = {
+    ...state,
+    message: ''
+  };
+  const count = state.entries.length;
+
+  if (key.ctrl && key.name === 'c') {
+    next.cancelled = true;
+    return next;
   }
 
-  return 'project';
+  if (key.name === 'up' || key.name === 'k') {
+    next.cursor = (state.cursor - 1 + count) % count;
+  } else if (key.name === 'down' || key.name === 'j') {
+    next.cursor = (state.cursor + 1) % count;
+  } else if (key.name === 'return' || key.name === 'enter') {
+    next.done = true;
+  }
+
+  next.selected = next.entries[next.cursor].id;
+  return next;
+}
+
+export function renderScopeSelection(state) {
+  const lines = ['Where should SDD be installed?'];
+
+  state.entries.forEach((entry, index) => {
+    const marker = index === state.cursor ? '❯' : ' ';
+    const radio = state.selected === entry.id ? '◉' : '○';
+    lines.push(`${marker} ${radio} ${entry.name}`);
+  });
+
+  lines.push(`  ${scopeHint}`);
+  return `${lines.join('\n')}\n`;
+}
+
+export async function promptScope(input = process.stdin, output = process.stdout) {
+  return runKeyPrompt({
+    input,
+    output,
+    initialState: createScopeSelectionState(),
+    applyKey: applyScopeKey,
+    render: renderScopeSelection,
+    resolve: (state) => state.selected
+  });
 }
 
 export async function promptConfirmation(rl, targetIds, plugins, scope) {
@@ -204,11 +265,11 @@ export async function promptConfirmation(rl, targetIds, plugins, scope) {
 
 export async function askInteractiveInstall({ input = process.stdin, output = process.stdout } = {}) {
   const targetIds = await promptTargets(input, output);
+  const scope = await promptScope(input, output);
   const rl = readline.createInterface({ input, output });
 
   try {
     const plugins = await promptPluginSelection(rl);
-    const scope = await promptScope(rl);
     const confirmed = await promptConfirmation(rl, targetIds, plugins, scope);
 
     if (!confirmed) {
