@@ -49,7 +49,7 @@ Then, inside your agent:
 
 | Stage | Skill | What you get |
 | --- | --- | --- |
-| **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
+| **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered design decisions (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
 
