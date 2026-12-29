@@ -26,6 +26,7 @@ export const skillsRemovedInFourOh = [
 const skillsRetiredAfterFourOh = [
   'apply-design',
   'buy-before-build',
+  'deploy',
   'design-decisions',
   'enhancement',
   'feature-e2e-verifier',
@@ -33,6 +34,8 @@ const skillsRetiredAfterFourOh = [
   'git-cleanup-playwright-artifacts',
   'glossary-builder',
   'grounded-mode',
+  'incident',
+  'release',
   'spec-to-task',
   'ui-prompt',
   'using-glossary'

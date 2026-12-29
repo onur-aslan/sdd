@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.0] - 2026-12-28
+
+### Removed
+- The `release`, `deploy`, and `incident` skills. Release, deployment and incident investigation differ per environment, so they are now handled conversationally under `/ask-first` instead of fixed skills. The `incident-flow.svg` and `shipping-flow.svg` images were removed, and the installer prunes these skills from existing installations.
+- The `sdd fix-bugs` batch bug-fixing command, including its tracker providers (GitHub, GitLab, Jira), local UI, daemon and scheduler, examples, tests, docs and the `bug-fix-orchestrator` spec. The `bug-fix` skill remains.
+
+### Changed
+- `merge` is now a single flow: it builds the integration branch, presents every resolution and the landing plan for one approval, then lands the branch onto the target with a PR/MR via `gh`/`glab`. The separate `--land` mode and the unpublished-tag guard were removed.
+- `commit` no longer suggests a next step; the `Deploy:` commit trailer was replaced with a note for `/runbook`.
+- `runbook` no longer suggests `/deploy`.
+- The README drops the fixed shipping-flow order; workflow skills are listed without a prescribed sequence, and release/deploy/incident are noted as ask-first conversations.
+
 ## [6.0.1] - 2026-12-28
 
 ### Changed

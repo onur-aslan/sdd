@@ -25,6 +25,6 @@ With `--install`, write a first-install runbook: skip steps 1 and 2, apply step 
    - Upgrade steps
    - Verify
    - Rollback
-5. Show the runbook path and a short summary, and wait for approval. Then commit only the runbook file and push when the repository has a remote, following the commit rules in `/commit` (never force-push). Leave other uncommitted changes untouched. Suggest `/deploy <target> [<current>]`.
+5. Show the runbook path and a short summary, and wait for approval. Then commit only the runbook file and push when the repository has a remote, following the commit rules in `/commit` (never force-push). Leave other uncommitted changes untouched.
 
 Keep the runbook generic, not tied to a specific site or customer. Do not run anything against a deployed environment, invent values, include secrets, or use commands that delete persisted data.
