@@ -11,7 +11,7 @@ implementation, and the implementation is checked against the acceptance criteri
 transcript.
 
 **[Quick start](#quick-start)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
-**[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[Fix a batch of bugs](#batch-bug-fixing-from-an-issue-tracker)** · **[FAQ](#faq)**
+**[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[FAQ](#faq)**
 
 ---
 
@@ -26,8 +26,7 @@ landing page — recorded in the terminal and replayed at 3× speed.
 
 ## Quick start
 
-**Prerequisites:** Node.js with `npx` for the npm installer, and Git. `sdd fix-bugs` additionally
-needs an authenticated `gh`/`glab` CLI or a tracker token.
+**Prerequisites:** Node.js with `npx` for the npm installer, and Git.
 
 ```bash
 # 1. Install the skills into your agent (Claude Code, Codex, Cursor, OpenCode)
@@ -52,7 +51,10 @@ Then, inside your agent:
 | --- | --- | --- |
 | **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered constraints (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
-| **Fix** | `bug-fix` · `sdd fix-bugs` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
+| **Fix** | `bug-fix` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
+
+> **Critical tasks:** enable `/ask-first` at any point to put every state-changing step behind
+> your approval; it stays active until you disable it. See [ask-first](#ask-first).
 
 ### 1. Ask — the interview is the product
 
@@ -111,25 +113,17 @@ implement → review and fix → per-story E2E verification, then suggests `/com
 
 ![bug-fix bounded loop: reproduce, diagnose, fix, verify, commit](assets/bugfix-loop.svg)
 
-`bug-fix` reproduces the bug, diagnoses it, and only commits a fix that survived verification. It
-also runs in batch across your issue tracker — see
-[Batch bug fixing](#batch-bug-fixing-from-an-issue-tracker) below.
+`bug-fix` reproduces the bug, diagnoses it, and only commits a fix that survived verification.
 
 ---
 
 ## Worked example
 
-Three real artifacts from this repository:
+One real artifact from this repository:
 
-- [`docs/sdd/features/bug-fix-orchestrator/spec.md`](docs/sdd/features/bug-fix-orchestrator/spec.md)
-  — a `deep-spec` output: 50 numbered specs, user stories with acceptance criteria, and a visual
-  mock, all produced by the interview process described above.
 - [`docs/examples/landing-page-spec.md`](docs/examples/landing-page-spec.md)
   — the spec behind the recorded session at the top, kept outside `docs/sdd/` because the landing
   page lives in its own repository; here it serves purely as a sample `spec.md` to copy.
-- [`docs/examples/README.md`](docs/examples/README.md)
-  — a runnable `fix-bugs` walkthrough, including a mock GitHub server so you can dry-run the whole
-  flow with no token and no network.
 
 ---
 
@@ -140,7 +134,7 @@ Three real artifacts from this repository:
 | Form | Skills + CLI installer | CLI + templates | CLI + skills | IDE / CLI product |
 | How the spec appears | **Tour-based interview** (`deep-spec`, L5→L1 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
 | Verification after build | **Per-story E2E verification** in one-shot pipeline | `converge` step you run | Archive step | In-IDE property checks |
-| Bug workflow | **Bounded fix-and-verify loop + batch fix from a tracker with a local UI** | Bug-fix extension | — | Bug analysis in IDE |
+| Bug workflow | **Bounded fix-and-verify loop** | Bug-fix extension | — | Bug analysis in IDE |
 | Agents | any via skills.sh | 40+ | 30+ | Kiro only |
 | Cost | MIT, free | MIT, free | MIT, free | Free tier, paid plans |
 
@@ -228,7 +222,7 @@ Update and uninstall behavior in detail — including Codex policy files and oth
 
 | Plugin | Description |
 | --- | --- |
-| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop, release, merging, landing, and deployment operations |
+| [**sdd**](sdd/) | Spec-driven development workflows from spec design to implementation, a domain-agnostic bug-fix workflow with a bounded fix-and-verify loop, merging with PR/MR landing, and runbooks |
 
 ## sdd Plugin
 
@@ -249,81 +243,44 @@ Two entry points, chosen by what you are about to do.
 /bug-fix "<description>"
 ```
 
-Reproduces the bug, diagnoses it, and commits only a fix that survived verification. For a backlog of
-issues, use `sdd fix-bugs` below.
+Reproduces the bug, diagnoses it, and commits only a fix that survived verification.
 
 Prefer to approve each step yourself? Enable `/ask-first` — [the full flow](#ask-first) puts every
 state-changing step behind your approval.
 
-### Batch Bug Fixing from an Issue Tracker
-
-`sdd fix-bugs` pulls selected GitHub, GitLab, or Jira issues into one branch and runs the `bug-fix`
-skill once per issue, sequentially. Each run writes prompts, per-issue results, and `summary.json`
-under `.sdd/bugfix-runs/<timestamp>/`.
-
-```bash
-# GitHub and GitLab use the authenticated CLI session
-gh auth login
-sdd fix-bugs --source github --repo acme/app --label bug --limit 5
-
-# Local web interface (127.0.0.1 only)
-sdd fix-bugs --ui
-
-# CI fallback and resuming a run
-GITHUB_TOKEN=... sdd fix-bugs --source github --repo acme/app --label bug --output json
-sdd fix-bugs --resume .sdd/bugfix-runs/20261128-1430
-```
-
-![sdd fix-bugs batch flow: select, fetch+branch, then per issue prompt → agent → commit, looping to the next issue, then summary.json](assets/fix-bugs-flow.svg)
-
-A dry run shows exactly what would happen — the branch, the prompt file for each issue, and the
-agent command that will run. The UI detects the repository from `origin`, loads issues once auth is
-ready, and keeps filters, branch, agent, and safety options under **Advanced settings**; scheduled
-runs only process issues labeled `sdd-bug`.
-
-Run `sdd fix-bugs --help` for every flag, or see the examples, the
-[local UI walkthrough](docs/examples/README.md#local-ui-walkthrough), and the CLI reference in
-[`docs/examples/README.md`](docs/examples/README.md).
-
 ### Core Skills
+
+The three core skills carry the main workflow: `/deep-spec` interviews you into a spec,
+`/sdd-developer` implements it, and `/ask-first` keeps every state-changing step behind your
+approval.
 
 | Skill | Command | Description |
 | --- | --- | --- |
+| `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
 | `deep-spec` | `/deep-spec` | Interview-driven spec creation |
 | `sdd-developer` | `/sdd-developer [spec.md] [max_turns] [--no-verify]` | One-shot pipeline: baseline checks, implement, review and fix, and per-story E2E verification, autonomously |
-| `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
-| `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
 
 ### Workflow and Utility Skills
 
-The workflow skills cover the loop around the spec: `/brainstorm` explores options before a spec,
-`/commit`, `/release`, `/merge`, `/runbook`, `/deploy`, and `/incident` cover shipping and
-operations, and `/history-to-rules` turns repeated corrections into project instructions.
+The remaining skills support the core workflow: `/bug-fix` reproduces, diagnoses, and fixes bugs;
+`/load-project-features` generates specs from an existing codebase; `/brainstorm` explores options
+before a spec; `/commit` reviews and commits changes; `/merge` lands a branch onto the target after
+your approval; `/runbook` generates an upgrade or install runbook; `/history-to-rules` turns
+repeated corrections into project instructions; and `/afk` runs autonomously end-to-end.
 
-For a change that is ready to ship, run the flow in this order:
-
-`/commit` → `/release` → `/merge <target>` → `/merge --land` → `/runbook <previous> <new>` → `/deploy <target> <previous>`
-
-`/commit` cleans up Playwright artifacts first, commits, and pushes when a remote exists. `/merge`
-builds a reviewable integration branch without touching the target, and `/merge --land` lands it
-through `gh` or `glab` with a PR/MR, syncs the target and deletes the branch. `/runbook` and `/deploy`
-commit their generated documents (`docs/runbooks/` and `docs/deployments/`) and push them, so no
-files are left uncommitted. When a deployed problem shows up, `/incident` writes an evidence-based
-report and points back to `/bug-fix`.
-
-![Shipping flow: commit, release, merge, merge --land, runbook, deploy](assets/shipping-flow.svg)
+Release, deployment and incident investigation differ from one environment to another, so they are
+handled conversationally under `/ask-first` — describe what you need ("take a release", "deploy to
+staging", "investigate this outage") and every state-changing step waits for your approval.
 
 | Skill | Command | Description |
 | --- | --- | --- |
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
-| `ask-first` | `/ask-first` | Plan before implement — every file change or state-changing command waits for your approval |
 | `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
+| `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
 | `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists |
-| `deploy` | `/deploy <target> [<current>] [--lang <code>]` | Deploy a target commit, version, or release to a connected environment, backed by a runbook and a committed deployment record |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
-| `incident` | `/incident [<symptom>] [--lang <code>]` | Investigate a problem in a deployed environment read-only and write an evidence-based report for bug-fix |
-| `merge` | `/merge <branch> [target-branch]` or `/merge --land` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; `--land` opens and merges a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |
-| `release` | `/release [<version>] [--lang <code>]` | Prepare and tag a release with test and security checks, changelog and version updates, and publishing steps defined by the repo |
+| `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
+| `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; after your approval it lands the branch onto the target with a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |
 | `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
 
 ### ask-first
@@ -336,18 +293,18 @@ command runs until you approve the plan, and success is never claimed without ve
 
 ### merge
 
-![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time, then merge --land lands it through gh or glab](assets/merge-flow.svg)
+![merge flow as a git graph: the feature merges into an integration branch off the untouched target tip, risky conflicts decided one at a time, then it lands through gh or glab after approval](assets/merge-flow.svg)
 
 `/merge <branch> [target-branch]` never touches the target. The merge is dry-run first, then built
 on a reviewable integration branch (`merge/<source>-into-<target>`) that descends from the target.
-`/merge --land` lands that branch through the forge: it pushes the integration branch, opens and
-merges a PR (`gh`) or MR (`glab`) into the target, syncs the local target, and deletes the
-integration branch. If `gh` or `glab` is unavailable, it changes nothing and reports the steps you
-need to run; with no remote it fast-forwards the target locally. It stops if the target has diverged
-and points back to `/merge`, and it never force-pushes. The machine/human split is the safety story:
-riskless conflicts are resolved automatically, risky ones are put to you one at a time with options
-and a recommendation — every decision lands in a plan table you approve before the merge is built,
-and nothing is ever pushed by the merge itself.
+Once the branch is built, `/merge` presents every resolution and the landing plan for a single
+approval; on approval it pushes the integration branch, opens and merges a PR (`gh`) or MR (`glab`)
+into the target, syncs the local target, and deletes the integration branch. If `gh` or `glab` is
+unavailable, it changes nothing and reports the steps you need to run; with no remote it fast-forwards
+the target locally. It never force-pushes and never merges a PR/MR whose checks are not passing. The
+machine/human split is the safety story: riskless conflicts are resolved automatically, risky ones
+are put to you one at a time with options and a recommendation — every decision lands in a plan table
+you approve before the target is touched.
 
 ### brainstorm
 
@@ -359,23 +316,12 @@ recommendation with what would change it. When the discussion concludes, it offe
 `docs/handoffs/`; with approval it commits only that file and pushes when a remote exists, then
 suggests `/ask-first` for small changes or `/deep-spec` for large ones.
 
-### incident
-
-![incident flow: observe read-only, correlate, report, next step](assets/incident-flow.svg)
-
-`/incident [<symptom>]` investigates a deployed environment read-only — deployed version, status,
-logs and health checks — correlated with `docs/deployments/` and recent releases, keeping facts
-separate from hypotheses. It writes an evidence-based report under `docs/incidents/`, commits and
-pushes that file on approval, and points to `/bug-fix` for a code defect or a runbook rollback for a
-bad deployment.
-
 ---
 
 ## FAQ
 
 **Does it need the network?** The skills are Markdown files copied into your repository, so the
-spec and build workflows work offline. `sdd fix-bugs` needs the tracker API (GitHub/GitLab/Jira) for
-the issues it processes.
+spec and build workflows work offline.
 
 **Does `deep-spec` write code?** No. It interviews you and creates the spec, then stops.
 Implementation starts only when you run `sdd-developer`.
