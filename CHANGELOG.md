@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.1.1] - 2026-12-29
+
+### Changed
+- `deep-spec` and the `load-project-features` spec format no longer capture constraints and assumptions discovered during questioning or the codebase scan as `SP-n` entries; `SP-n` now holds design decisions only. The README describes `SP-n` as numbered design decisions.
+
 ## [6.1.0] - 2026-12-28
 
 ### Removed

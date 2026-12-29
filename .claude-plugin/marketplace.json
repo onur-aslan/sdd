@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "sdd-plugin-suite",
   "description": "Spec-Driven Development (SDD) plugin suite - core deep-spec, sdd-developer, and ask-first skills plus workflows for bug-fixing, merging, and runbooks.",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "owner": {
     "name": "Onur ASLAN"
   },
@@ -18,7 +18,7 @@
   "plugins": [
     {
       "name": "sdd",
-      "version": "6.1.0",
+      "version": "6.1.1",
       "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Core skills: deep-spec, sdd-developer, ask-first. Also includes bug-fix, load-project-features, brainstorm, commit, merge, runbook, history-to-rules, and afk skills.",
       "author": {
         "name": "Onur ASLAN"
