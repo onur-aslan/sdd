@@ -264,7 +264,8 @@ approval.
 
 The remaining skills support the core workflow: `/bug-fix` reproduces, diagnoses, and fixes bugs;
 `/load-project-features` generates specs from an existing codebase; `/brainstorm` explores options
-before a spec; `/commit` reviews and commits changes; `/merge` lands a branch onto the target after
+before a spec; `/commit` reviews and commits changes; `/discard-commits` undoes uncommitted changes
+or commits with their local side effects; `/merge` lands a branch onto the target after
 your approval; `/runbook` generates an upgrade or install runbook; `/history-to-rules` turns
 repeated corrections into project instructions; and `/afk` runs autonomously end-to-end.
 
@@ -278,6 +279,7 @@ staging", "investigate this outage") and every state-changing step waits for you
 | `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
 | `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists |
+| `discard-commits` | `/discard-commits [<count> \| <commit> \| <range>] [--soft \| --hard] [--dry-run]` | Undo uncommitted changes or commits (soft, hard, or revert when pushed) together with their local side effects — migrations, config, dependencies, generated data — reporting first and acting only after approval |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
 | `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
 | `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; after your approval it lands the branch onto the target with a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |

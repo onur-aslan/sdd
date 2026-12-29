@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [6.1.1] - 2026-12-29
 
+### Added
+- `discard-commits` skill: undoes uncommitted changes or commits (soft, hard, or revert when pushed) together with their local side effects — migrations, config, dependencies, generated data — reporting first and acting only after approval.
+
 ### Changed
 - `deep-spec` and the `load-project-features` spec format no longer capture constraints and assumptions discovered during questioning or the codebase scan as `SP-n` entries; `SP-n` now holds design decisions only. The README describes `SP-n` as numbered design decisions.
 

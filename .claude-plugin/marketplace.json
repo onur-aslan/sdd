@@ -19,7 +19,7 @@
     {
       "name": "sdd",
       "version": "6.1.1",
-      "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Core skills: deep-spec, sdd-developer, ask-first. Also includes bug-fix, load-project-features, brainstorm, commit, merge, runbook, history-to-rules, and afk skills.",
+      "description": "Spec-Driven Development (SDD) workflows from planning to implementation and operations. Core skills: deep-spec, sdd-developer, ask-first. Also includes bug-fix, load-project-features, brainstorm, commit, discard-commits, merge, runbook, history-to-rules, and afk skills.",
       "author": {
         "name": "Onur ASLAN"
       },
