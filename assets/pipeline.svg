@@ -24,7 +24,7 @@
     <!-- Fix -->
     <rect x="550" y="50" width="235" height="100" rx="10" fill="#f6f8fa" stroke="#b4532a" stroke-width="2"/>
     <text x="566" y="84" font-size="16" font-weight="700" fill="#1f2328">3 · Fix</text>
-    <text x="566" y="106" font-size="12" fill="#b4532a" font-weight="600">bug-fix / sdd fix-bugs</text>
+    <text x="566" y="106" font-size="12" fill="#b4532a" font-weight="600">bug-fix</text>
     <text x="566" y="126" font-size="11" fill="#57606a">reproduce &#8594; fix &#8594; verify</text>
   </g>
 </svg>
