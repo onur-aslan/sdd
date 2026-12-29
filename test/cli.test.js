@@ -37,10 +37,10 @@ test('skill groups cover sdd only and include the merged workflow skills', () =>
   assert.deepEqual(Object.keys(groups).sort(), ['sdd']);
 
   const skills = getSkillsForGroup('sdd');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'history-to-rules', 'runbook']) {
     assert.ok(skills.includes(skillName), `${skillName} must be part of the sdd plugin`);
   }
-  for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts']) {
+  for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts', 'deploy', 'incident', 'release']) {
     assert.ok(!skills.includes(skillName), `${skillName} must not be part of the sdd plugin`);
   }
 });
@@ -242,7 +242,7 @@ test('the sdd plugin installs the moved workflow and vibecoding skills with thei
   });
 
   const skillsRoot = path.join(tempRoot, '.opencode', 'skills');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'deploy', 'history-to-rules', 'incident', 'release', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'history-to-rules', 'runbook']) {
     assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must be installed`);
   }
   assert.ok(fs.existsSync(path.join(skillsRoot, 'runbook', 'template.html')));
@@ -480,7 +480,7 @@ test('an upgrade removes skills retired from the package', async () => {
   const cursorRoot = path.join(tempRoot, '.cursor');
   const skillsRoot = path.join(cursorRoot, 'skills');
   const originalCwd = process.cwd();
-  const retired = ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts'];
+  const retired = ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts', 'deploy', 'incident', 'release'];
 
   for (const skillName of [...retired, 'commit']) {
     createSkillDirectory(skillsRoot, skillName);
@@ -497,7 +497,7 @@ test('an upgrade removes skills retired from the package', async () => {
     process.chdir(tempRoot);
     const output = await run(['install', '--non-interactive', '--target', 'cursor']);
     assert.match(output, new RegExp(`Installed ${getSkillsForGroup('sdd').length} skills`));
-    assert.match(output, /Removed 3 skill\(s\)/);
+    assert.match(output, /Removed 6 skill\(s\)/);
   } finally {
     process.chdir(originalCwd);
   }

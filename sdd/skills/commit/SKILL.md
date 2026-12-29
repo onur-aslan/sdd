@@ -19,7 +19,7 @@ Usage: `[--branch [<name>]]`
 3. Keep secrets, debug leftovers and accidental files out, and report them.
 4. Run the tests and lint relevant to the changes. Report failures and anything not run.
 5. Write each message in the repo's existing style, or Conventional Commits. State what changed and why.
-6. For any new config, env, migration or manual deployment action, add a `Deploy:` line to the commit message.
+6. For any new config, env, migration or manual deployment action, note it so `/runbook` can capture it.
 7. Show the planned commits and the push (remote, branch, every commit that will be pushed), and wait for approval. Then commit and push.
 
-Do not rewrite history or discard changes. When the change is ready to ship, suggest `/release`.
+Do not rewrite history or discard changes.
