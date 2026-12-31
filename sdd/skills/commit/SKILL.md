@@ -18,8 +18,9 @@ Usage: `[--branch [<name>]]`
 2. Review all remaining uncommitted changes and split unrelated ones into separate commits.
 3. Keep secrets, debug leftovers and accidental files out, and report them.
 4. Run the tests and lint relevant to the changes. Report failures and anything not run.
-5. Write each message in the repo's existing style, or Conventional Commits. State what changed and why.
-6. For any new config, env, migration or manual deployment action, note it so `/runbook` can capture it.
-7. Show the planned commits and the push (remote, branch, every commit that will be pushed), and wait for approval. Then commit and push.
+5. Spec check: if `docs/sdd/features/` exists, check only specs whose described behaviour these changes touch. Unchanged behaviour: say so in one line. Clear behaviour change: propose the spec edit for the same commit. Ambiguous (unclear intent, possible bug): list as optional, default no change, apply only items the user picks by name; plan approval does not include them. Never renumber or reuse SP/US/AC IDs. Write spec edits only after approval.
+6. Write each message in the repo's existing style, or Conventional Commits. State what changed and why.
+7. For any new config, env, migration or manual deployment action, note it so `/runbook` can capture it.
+8. Show the planned commits and the push (remote, branch, every commit that will be pushed), and wait for approval. Then commit and push.
 
 Do not rewrite history or discard changes.

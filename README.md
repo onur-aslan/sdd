@@ -10,6 +10,9 @@ dependencies. A vague request becomes a reviewable `spec.md`, the spec becomes a
 implementation, and the implementation is checked against the acceptance criteria instead of a chat
 transcript.
 
+**Spec-anchored:** specs stay in the repository after implementation, and `/commit` checks the
+specs touched by your changes — [how it works](#spec-anchoring).
+
 **[Quick start](#quick-start)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
 **[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[FAQ](#faq)**
 
@@ -153,6 +156,29 @@ in whatever agent they already use.
 Spec ceremony pays off when the work has to survive across sessions, agents, or people. It is the
 wrong tool for a 40-line change.
 
+## Spec anchoring
+
+SDD is spec-anchored by process: specs stay in the repository after implementation, and `/commit`
+checks the specs touched by your changes.
+
+- Clear behaviour changes: the spec edit is proposed and committed with the code after your approval.
+- Ambiguous points: the spec is left unchanged unless you pick them.
+- Not enforced: commits made without `/commit` are not checked, the check is done by an LLM, and no
+  tests or CI verify that specs match the code.
+
+"Spec-anchored" follows Böckeler's definition: the spec is kept after the task and used to evolve and
+maintain the feature [1]. Piskala's stricter discussion names automated checks, typically tests, as
+the way to keep spec and code aligned [2]. SDD does not add that layer.
+
+### References
+
+1. B. Böckeler, "Understanding Spec-Driven-Development: Kiro, spec-kit, and Tessl", martinfowler.com, 2025.
+   https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html
+2. D. B. Piskala, "Spec-Driven Development: From Code to Contract in the Age of AI Coding Assistants", arXiv:2602.00180 (preprint), 2026.
+   https://arxiv.org/abs/2602.00180
+3. GitHub Spec Kit, "How to persist specifications after delivery".
+   https://github.com/github/spec-kit/blob/main/docs/how-to/persisting-specs.md
+
 ---
 
 ## Installation
@@ -278,7 +304,7 @@ staging", "investigate this outage") and every state-changing step waits for you
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
 | `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
-| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists |
+| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, check related specs for behaviour changes, commit them as clean commits, and push when a remote exists |
 | `discard-commits` | `/discard-commits [<count> \| <commit> \| <range>] [--soft \| --hard] [--dry-run]` | Undo uncommitted changes or commits (soft, hard, or revert when pushed) together with their local side effects — migrations, config, dependencies, generated data — reporting first and acting only after approval |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
 | `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
@@ -317,6 +343,10 @@ options (including adding nothing), separate verified facts from assumptions, an
 recommendation with what would change it. When the discussion concludes, it offers a handoff under
 `docs/handoffs/`; with approval it commits only that file and pushes when a remote exists, then
 suggests `/ask-first` for small changes or `/deep-spec` for large ones.
+
+### commit
+
+`/commit` checks related specs for behaviour changes. Commits made without it are not checked.
 
 ---
 
