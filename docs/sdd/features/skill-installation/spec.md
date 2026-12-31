@@ -61,6 +61,8 @@
 
 **SP-22 — The install result reports `Installed <N> skills to <installRoot>.` followed by notes for removed skills, removed legacy Codex skills, and the number of Codex policy files written. In interactive multi-target mode, one summary line per target is printed.**
 
+**SP-23 — After a successful `sdd install`, the CLI appends one tip suggesting the listed `## Engineering Principles` section (Architecture, Code Quality, Testing, UI/UX) be added to the project's `CLAUDE.md` or `AGENTS.md`; the installer does not create or modify those files.**
+
 ## User Stories
 
 | ID | User Story | Acceptance Criteria | Priority |
@@ -70,6 +72,7 @@
 | US-03 | As a user, I want the correct target directories and metadata used so that the agent finds the skills | - AC-03.1 Skills are copied into the target-specific skill directory for the selected scope<br>- AC-03.2 `sdd.json` records version, plugins, sorted skills, and an installedAt timestamp beside the skill directory<br>- AC-03.3 Previously installed skills not in the current selection are removed, including legacy known skills | Must have |
 | US-04 | As a Codex user, I want manual-only skills to keep explicit invocation and old installs cleaned up | - AC-04.1 Truthy `disable-model-invocation` frontmatter produces `agents/openai.yaml` with implicit invocation disabled<br>- AC-04.2 Legacy `.codex/skills` known skills and `.codex/sdd.json` are removed when a legacy install exists | Should have |
 | US-05 | As a user, I want the Playwright MCP server registered for my target so that browser verification works | - AC-05.1 With the `sdd` plugin selected, each target gets its Playwright MCP entry in the target's format<br>- AC-05.2 Existing MCP servers and config keys are preserved and invalid JSON configs are left untouched with a warning | Must have |
+| US-06 | As a developer, I want the installer to suggest engineering principles so that my agent follows my conventions | - AC-06.1 A successful install prints the Engineering Principles tip once, after the install summary or summaries<br>- AC-06.2 The installer does not create or modify `CLAUDE.md` or `AGENTS.md` | Should have |
 
 ## Visual Mock
 ```text

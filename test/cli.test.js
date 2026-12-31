@@ -1180,12 +1180,36 @@ test('interactive install with multiple targets installs every selected target',
   }
 
   assert.equal(asked, true);
-  const lines = output.trim().split('\n');
+  const [summaries, tip] = output.split('\n\nTip:');
+  const lines = summaries.trim().split('\n');
   assert.equal(lines.length, 2);
   assert.ok(lines[0].includes(path.join('.cursor', 'skills')));
   assert.ok(lines[1].includes(path.join('.opencode', 'skills')));
+  assert.match(tip, /## Engineering Principles/);
   assert.ok(fs.existsSync(path.join(tempRoot, '.cursor', 'skills', 'ask-first', 'SKILL.md')));
   assert.ok(fs.existsSync(path.join(tempRoot, '.opencode', 'skills', 'runbook', 'template.html')));
+});
+
+test('install prints the engineering principles tip once and leaves agent files untouched', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-engineering-tip-'));
+  const originalCwd = process.cwd();
+  let output;
+
+  try {
+    process.chdir(tempRoot);
+    output = await run(['install', '--non-interactive', '--target', 'cursor']);
+  } finally {
+    process.chdir(originalCwd);
+  }
+
+  assert.equal((output.match(/## Engineering Principles/g) || []).length, 1);
+  assert.match(output, /Tip: Add these engineering principles to your CLAUDE\.md or AGENTS\.md/);
+  assert.match(output, /\*\*Architecture:\*\*/);
+  assert.match(output, /\*\*Code Quality:\*\*/);
+  assert.match(output, /\*\*Testing:\*\*/);
+  assert.match(output, /\*\*UI\/UX:\*\*/);
+  assert.equal(fs.existsSync(path.join(tempRoot, 'CLAUDE.md')), false);
+  assert.equal(fs.existsSync(path.join(tempRoot, 'AGENTS.md')), false);
 });
 
 test('interactive install reports Ctrl+C and declined confirmation without a stack trace', async () => {

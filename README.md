@@ -185,7 +185,9 @@ the way to keep spec and code aligned [2]. SDD does not add that layer.
 
 The installer copies skills into your agent's directory; it never clones the repository. It also
 registers the Playwright MCP server for that target (Claude Code is configured through
-`claude mcp add`).
+`claude mcp add`). After a successful install it prints a suggested `## Engineering Principles`
+section to add to your project's `CLAUDE.md` or `AGENTS.md`; the installer does not edit those
+files. See [Installation details](docs/installation.md#engineering-principles-suggestion).
 
 ### Option 1: npm package (recommended)
 

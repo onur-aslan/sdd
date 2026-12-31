@@ -3,6 +3,20 @@
 Extended installation, update, and uninstall behavior for the `@onuraslan/sdd` installer.
 For the quick start and the install options, see the [root README](../README.md#installation).
 
+## Engineering principles suggestion
+
+After a successful install, the CLI prints the following section once and suggests adding it to
+your project's `CLAUDE.md` or `AGENTS.md`. It does not create or modify those files.
+
+```markdown
+## Engineering Principles
+
+- **Architecture:** Favor simple, modular designs with clear boundaries, explicit contracts, and minimal coupling. Avoid premature abstractions.
+- **Code Quality:** Follow consistent conventions, explicit types, and predictable control flow. Handle failures explicitly and avoid silent errors or unjustified fallbacks.
+- **Testing:** Test observable behavior, including meaningful failure paths and edge cases. Add regression tests for bugs and run relevant automated checks.
+- **UI/UX:** Follow established UX practices, responsive design, consistent visual hierarchy, and WCAG 2.2 AA accessibility standards.
+```
+
 ## Codex target: generated policy files
 
 Codex ignores the `disable-model-invocation` flag in `SKILL.md` that Claude Code, Cursor, and OpenCode

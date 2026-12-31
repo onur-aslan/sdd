@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [6.2.0] - 2026-12-30
 
 ### Added
+- After a successful `sdd install`, the CLI prints a one-time tip suggesting an `## Engineering Principles` section (Architecture, Code Quality, Testing, UI/UX) to add to the project's `CLAUDE.md` or `AGENTS.md`; the installer does not modify those files.
 - `dual-doc` skill: writes one document in two versions — a short HTML brief for a human and a detailed Markdown document (or wiki) for an agent — from one set of facts, in the requested language, with a self-contained HTML template that has light and dark themes and a theme toggle, IDed decisions, risks, actions and open questions, and optional Mermaid or inline SVG diagrams.
 
 ### Changed
