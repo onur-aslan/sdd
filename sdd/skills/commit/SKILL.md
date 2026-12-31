@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists.
+description: Invoke only when the user explicitly calls the "commit" skill. Review, clean, and commit changes, pushing when a remote exists.
 disable-model-invocation: true
 ---
 

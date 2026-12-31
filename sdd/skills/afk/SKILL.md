@@ -1,10 +1,6 @@
 ---
 name: afk
-description: >-
-  Use when the user says they are away from keyboard (AFK) or asks Claude to
-  work autonomously, end-to-end, without asking questions, requesting approval,
-  or sending progress updates. Claude decides, executes, verifies, and returns a
-  single final report. Irreversible actions are prepared but not performed.
+description: Invoke only when the user explicitly calls the "afk" skill. Execute tasks autonomously end-to-end and return one final report.
 disable-model-invocation: true  
 ---
  

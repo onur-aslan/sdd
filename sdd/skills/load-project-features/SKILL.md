@@ -1,6 +1,6 @@
 ---
 name: load-project-features
-description: Discover existing project features by scanning the codebase and generate a spec for each.
+description: Invoke only when the user explicitly calls the "load-project-features" skill. Scan the codebase and write a spec for each existing feature.
 disable-model-invocation: true
 ---
 

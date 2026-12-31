@@ -1,6 +1,6 @@
 ---
 name: merge
-description: Merge a branch into a reviewable integration branch off the target, resolve conflicts there, then land the integration branch onto the target after your approval. The target is untouched until you approve the landing.
+description: Invoke only when the user explicitly calls the "merge" skill. Merge a branch via a reviewable integration branch, landing after approval.
 argument-hint: "<branch> [target-branch] [--lang <language>]"
 disable-model-invocation: true
 ---

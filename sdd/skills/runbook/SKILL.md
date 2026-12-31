@@ -1,6 +1,6 @@
 ---
 name: runbook
-description: Generate an HTML upgrade runbook between two commits, versions or releases. Use for upgrade or deployment runbooks.
+description: Invoke only when the user explicitly calls the "runbook" skill. Generate an HTML upgrade runbook between two refs.
 disable-model-invocation: true
 ---
 

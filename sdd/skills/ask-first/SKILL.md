@@ -1,6 +1,6 @@
 ---
 name: ask-first
-description: Maintain shared understanding through explicit approval before every task and any plan change.
+description: Invoke only when the user explicitly calls the "ask-first" skill. Require explicit approval before every task and plan change.
 disable-model-invocation: true
 ---
 
