@@ -49,7 +49,7 @@ Then, inside your agent:
 
 | Stage | Skill | What you get |
 | --- | --- | --- |
-| **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered design decisions (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
+| **Ask** | `deep-spec` | A tour-based interview (L5→L3 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered design decisions (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
 
@@ -58,15 +58,15 @@ Then, inside your agent:
 
 ### 1. Ask — the interview is the product
 
-![deep-spec zoom levels: L5 Domain to L1 Line](assets/deep-spec-tour.svg)
+![deep-spec zoom levels: L5 Domain to L3 Component](assets/deep-spec-tour.svg)
 
-`deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
-L2:Function → L1:Line — from the business domain down to the code line), offers options with a
-recommendation, and exposes assumptions you had not made yet. Unlike Matt Pocock's
+`deep-spec` walks the design tree one question at a time (L5:Domain — the problem → L4:System —
+between modules → L3:Component — inside a module), offers options with a recommendation, and
+exposes assumptions you had not made yet. Unlike Matt Pocock's
 [grill-me](https://github.com/mattpocock/skills), the tour lets you fix the spec at the detail layer
 you want, and every option arrives with an ASCII mock. **L5 and L4 are the critical levels** — the
-recommended home for the interview; descend to L3–L1 only when a weaker model needs finer-grained
-steps. A real question from a real session:
+recommended home for the interview; descend to L3 only when you need inside-a-module details, and
+the tour recommends finalizing at L4. A real question from a real session:
 
 ```text
 🎯 Tour 1 (L5: Domain) — Question 1
@@ -132,7 +132,7 @@ One real artifact from this repository:
 | | SDD Plugin Suite | [GitHub Spec Kit](https://github.com/github/spec-kit) | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | [Kiro](https://kiro.dev/) |
 | --- | --- | --- | --- | --- |
 | Form | Skills + CLI installer | CLI + templates | CLI + skills | IDE / CLI product |
-| How the spec appears | **Tour-based interview** (`deep-spec`, L5→L1 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
+| How the spec appears | **Tour-based interview** (`deep-spec`, L5→L3 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
 | Verification after build | **Per-story E2E verification** in one-shot pipeline | `converge` step you run | Archive step | In-IDE property checks |
 | Bug workflow | **Bounded fix-and-verify loop** | Bug-fix extension | — | Bug analysis in IDE |
 | Agents | any via skills.sh | 40+ | 30+ | Kiro only |
