@@ -4,7 +4,7 @@ description: Invoke only when the user explicitly calls the "load-project-featur
 disable-model-invocation: true
 ---
 
-Scan the codebase to identify existing features and spawn subagents to write specs for each.
+Scan the codebase to identify existing features and spawn one subagent to write the specs.
 
 ---
 
@@ -38,17 +38,13 @@ Process all identified features. If the user specified particular features when 
 
 ---
 
-### Step 4: Spawn Spec Writer Subagents
+### Step 4: Spawn Spec Writer Subagent
 
-**Announce:** "Step 4: Spawning spec writer subagents..."
+**Announce:** "Step 4: Spawning spec writer subagent..."
 
-For each selected feature:
-
-1. Spawn an Explore subagent with the prompt from [references/spec-writer-prompt.md](references/spec-writer-prompt.md)
-2. Replace `[feature name]`, `[feature key]`, and `[feature description]` placeholders with actual values from Step 3
-3. Run all subagents in parallel
-
-Wait for all subagents to complete.
+1. Spawn one general-purpose subagent with the prompt from [references/spec-writer-prompt.md](references/spec-writer-prompt.md)
+2. Pass the selected features from Step 3 as input context, with each feature's name, key, and description
+3. Wait for the subagent to complete
 
 ---
 
