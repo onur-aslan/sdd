@@ -1,7 +1,7 @@
 # Feature: Review, clean, and commit changes with push
 
 ## Overview
-The `commit` skill reviews uncommitted changes, removes Playwright artifacts after confirmation, splits unrelated changes, keeps secrets and debug leftovers out, runs relevant tests and lint, checks related specs under `docs/sdd/features/`, and after approval commits and pushes the current branch when a remote exists. It also supports creating a branch with `--branch`.
+The `commit` skill reviews uncommitted changes, removes Playwright artifacts after confirmation, splits unrelated changes, keeps secrets and debug leftovers out, runs relevant tests and lint, checks related specs under `docs/sdd/features/` (including new feature specs and capability-based splits), and after approval commits and pushes the current branch when a remote exists. It also supports creating a branch with `--branch`.
 
 ## Specs
 
@@ -43,6 +43,12 @@ The `commit` skill reviews uncommitted changes, removes Playwright artifacts aft
 
 **SP-15 — Step 8 shows the planned commits and the push details (remote, branch, and every commit that will be pushed), waits for approval, and then commits and pushes.**
 
+### New Features and Growth
+
+**SP-16 — New behavior not covered by an existing spec that forms an independent user capability is proposed as a new `docs/sdd/features/<kebab-name>/spec.md` for the same commit, derived only from code-confirmed behavior, with IDs starting at `SP-1` and `US-01`; unclear scope or scope spanning multiple independent capabilities is reported with `/deep-spec` or `/load-project-features` suggested and no spec written.**
+
+**SP-17 — Features are split only at capability boundaries, not by a numeric size threshold: an independent user flow, command, actor, or lifecycle becomes a sibling feature instead of growing an existing spec; a feature that mixes independent capabilities or whose name no longer describes it is proposed for a split as a separate `docs:` commit; moved SP/US/AC IDs are kept with gaps allowed, new IDs continue above the original spec's highest ID, and IDs are never renumbered or reused.**
+
 ## User Stories
 
 | ID | User Story | Acceptance Criteria | Priority |
@@ -51,3 +57,4 @@ The `commit` skill reviews uncommitted changes, removes Playwright artifacts aft
 | US-02 | As a developer, I want commits to respect branch and remote conventions so that pushing is safe | - AC-02.1 `--branch` creates and commits on a new branch, proposing a name if omitted<br>- AC-02.2 On the default branch without `--branch`, the skill asks before creating a branch and warns about unpushed commits<br>- AC-02.3 Push happens after approval when a remote exists, sets upstream when missing, never force-pushes, and stays local when no remote exists | Must have |
 | US-03 | As a team, I want related specs kept in sync without renumbering IDs so that spec history stays stable | - AC-03.1 Only specs whose behavior is touched are checked when `docs/sdd/features/` exists<br>- AC-03.2 Clear behavior changes propose spec edits for the same commit; ambiguous items are optional and excluded from plan approval<br>- AC-03.3 SP, US, and AC IDs are never renumbered or reused and edits are written only after approval | Should have |
 | US-04 | As a developer, I want to review the commit and push plan before anything happens so that I stay in control | - AC-04.1 Planned commits use repo style or Conventional Commits and state what changed and why<br>- AC-04.2 The plan shows all commits to be created and pushed with remote and branch, and waits for approval<br>- AC-04.3 Config, env, migration, or deployment actions are noted for `/runbook` | Should have |
+| US-05 | As a team, I want new and growing features handled consistently in specs so that specs stay focused without arbitrary size limits | - AC-05.1 New independent capabilities get a new feature spec for the same commit after approval, starting at `SP-1` and `US-01`; unclear scope suggests `/deep-spec` or `/load-project-features`<br>- AC-05.2 Features split only at capability boundaries as a separate `docs:` commit, preserving moved IDs and continuing new IDs above the original maximum | Should have |

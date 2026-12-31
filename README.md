@@ -162,6 +162,10 @@ SDD is spec-anchored by process: specs stay in the repository after implementati
 checks the specs touched by your changes.
 
 - Clear behaviour changes: the spec edit is proposed and committed with the code after your approval.
+  A new independent capability gets a new feature spec in the same commit; unclear scope suggests
+  `/deep-spec` or `/load-project-features`.
+- Growing features: split only at capability boundaries, not by a size limit, as a separate `docs:`
+  commit that preserves existing IDs.
 - Ambiguous points: the spec is left unchanged unless you pick them.
 - Not enforced: commits made without `/commit` are not checked, the check is done by an LLM, and no
   tests or CI verify that specs match the code.
@@ -350,7 +354,9 @@ suggests `/ask-first` for small changes or `/deep-spec` for large ones.
 
 ### commit
 
-`/commit` checks related specs for behaviour changes. Commits made without it are not checked.
+`/commit` checks related specs for behaviour changes, proposes new feature specs for independent
+capabilities, and suggests capability-based splits for overloaded features. Commits made without it
+are not checked.
 
 ### dual-doc
 
