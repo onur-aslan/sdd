@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [6.2.0] - 2026-12-30
 
+### Added
+- `dual-doc` skill: writes one document in two versions — a short HTML brief for a human and a detailed Markdown document (or wiki) for an agent — from one set of facts, in the requested language, with a self-contained HTML template that has light and dark themes and a theme toggle, IDed decisions, risks, actions and open questions, and optional Mermaid or inline SVG diagrams.
+
 ### Changed
 - `deep-spec` zoom ladder narrowed from five levels (L5:Domain → L1:Line) to three: L5:Domain (the problem) → L4:System (between modules) → L3:Component (inside a module); `L2:Function` and `L1:Line` are removed. End of tour now recommends Done at L4 unless the user asks to zoom deeper, and offers only Done at L3. The zoom-deeper hint now reads "deeper design details".
 - Every skill description now states it must be invoked only when the user explicitly names the skill; inference-style "Use when ..." triggers were removed, and the `spec-designer` alias for `deep-spec` was dropped.
