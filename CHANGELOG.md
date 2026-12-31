@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] - 2026-12-30
+
+### Changed
+- `deep-spec` zoom ladder narrowed from five levels (L5:Domain → L1:Line) to three: L5:Domain (the problem) → L4:System (between modules) → L3:Component (inside a module); `L2:Function` and `L1:Line` are removed. End of tour now recommends Done at L4 unless the user asks to zoom deeper, and offers only Done at L3. The zoom-deeper hint now reads "deeper design details".
+- Every skill description now states it must be invoked only when the user explicitly names the skill; inference-style "Use when ..." triggers were removed, and the `spec-designer` alias for `deep-spec` was dropped.
+- Updated the README interview description, comparison table, and the `deep-spec-tour.svg` diagram to the three-level ladder.
+- Bumped the package, `plugin.json`, and marketplace metadata to `6.2.0`.
+
 ## [6.1.1] - 2026-12-29
 
 ### Added
