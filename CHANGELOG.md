@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.2.0] - 2026-12-30
+## [6.2.0] - 2027-01-02
 
 ### Added
 - After a successful `sdd install`, the CLI prints a one-time tip suggesting an `## Engineering Principles` section (Architecture, Code Quality, Testing, UI/UX) to add to the project's `CLAUDE.md` or `AGENTS.md`; the installer does not modify those files.
