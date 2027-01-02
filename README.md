@@ -351,7 +351,8 @@ you approve before the target is touched.
 
 `/brainstorm <question or idea>` is a read-only conversation grounded in the repo: compare realistic
 options (including adding nothing), separate verified facts from assumptions, and give a
-recommendation with what would change it. When the discussion concludes, it offers a handoff under
+recommendation with what would change it. Replies stay short and answer first, using at most one
+compact visual when it replaces text. When the discussion concludes, it offers a handoff under
 `docs/handoffs/`; with approval it commits only that file and pushes when a remote exists, then
 suggests `/ask-first` for small changes or `/deep-spec` for large ones.
 

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.1] - 2027-01-02
+
+### Changed
+- `brainstorm` replies now stay under 100 words per point, answer first, end with at most one question or next step, and use at most one compact ASCII or rendered visual only when it replaces text; longer answers are given only on request or when cutting would drop a risk or a decision-changing fact. The skill description now states that the conversation is grounded in the current repo and does not commit to a spec.
+- Bumped the package, `plugin.json`, and marketplace metadata to `6.2.1`.
+
 ## [6.2.0] - 2027-01-02
 
 ### Added
