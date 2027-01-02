@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop. Returns a prose summary by default, or a structured JSON result with --output json.
+description: Invoke only when the user explicitly calls the "bug-fix" skill. Reproduce, diagnose, and fix bugs with a bounded verify loop.
 disable-model-invocation: true
 ---
 

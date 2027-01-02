@@ -39,7 +39,7 @@ test('skill groups cover sdd only and include the merged workflow skills', () =>
   assert.deepEqual(Object.keys(groups).sort(), ['sdd']);
 
   const skills = getSkillsForGroup('sdd');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'history-to-rules', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'dual-doc', 'history-to-rules', 'runbook']) {
     assert.ok(skills.includes(skillName), `${skillName} must be part of the sdd plugin`);
   }
   for (const skillName of ['feature-tdd', 'spec-to-task', 'git-cleanup-playwright-artifacts', 'deploy', 'incident', 'release']) {
@@ -244,10 +244,11 @@ test('the sdd plugin installs the moved workflow and vibecoding skills with thei
   });
 
   const skillsRoot = path.join(tempRoot, '.opencode', 'skills');
-  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'history-to-rules', 'runbook']) {
+  for (const skillName of ['afk', 'ask-first', 'merge', 'brainstorm', 'commit', 'discard-commits', 'dual-doc', 'history-to-rules', 'runbook']) {
     assert.ok(fs.existsSync(path.join(skillsRoot, skillName, 'SKILL.md')), `${skillName} must be installed`);
   }
   assert.ok(fs.existsSync(path.join(skillsRoot, 'runbook', 'template.html')));
+  assert.ok(fs.existsSync(path.join(skillsRoot, 'dual-doc', 'template.html')));
 });
 
 test('Cursor installs configure the Playwright MCP server', async () => {
@@ -1179,12 +1180,36 @@ test('interactive install with multiple targets installs every selected target',
   }
 
   assert.equal(asked, true);
-  const lines = output.trim().split('\n');
+  const [summaries, tip] = output.split('\n\nTip:');
+  const lines = summaries.trim().split('\n');
   assert.equal(lines.length, 2);
   assert.ok(lines[0].includes(path.join('.cursor', 'skills')));
   assert.ok(lines[1].includes(path.join('.opencode', 'skills')));
+  assert.match(tip, /## Engineering Principles/);
   assert.ok(fs.existsSync(path.join(tempRoot, '.cursor', 'skills', 'ask-first', 'SKILL.md')));
   assert.ok(fs.existsSync(path.join(tempRoot, '.opencode', 'skills', 'runbook', 'template.html')));
+});
+
+test('install prints the engineering principles tip once and leaves agent files untouched', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sdd-engineering-tip-'));
+  const originalCwd = process.cwd();
+  let output;
+
+  try {
+    process.chdir(tempRoot);
+    output = await run(['install', '--non-interactive', '--target', 'cursor']);
+  } finally {
+    process.chdir(originalCwd);
+  }
+
+  assert.equal((output.match(/## Engineering Principles/g) || []).length, 1);
+  assert.match(output, /Tip: Add these engineering principles to your CLAUDE\.md or AGENTS\.md/);
+  assert.match(output, /\*\*Architecture:\*\*/);
+  assert.match(output, /\*\*Code Quality:\*\*/);
+  assert.match(output, /\*\*Testing:\*\*/);
+  assert.match(output, /\*\*UI\/UX:\*\*/);
+  assert.equal(fs.existsSync(path.join(tempRoot, 'CLAUDE.md')), false);
+  assert.equal(fs.existsSync(path.join(tempRoot, 'AGENTS.md')), false);
 });
 
 test('interactive install reports Ctrl+C and declined confirmation without a stack trace', async () => {

@@ -36,6 +36,19 @@ function readFlagValue(args, flag) {
   return value;
 }
 
+const engineeringPrinciplesTip = `Tip: Add these engineering principles to your CLAUDE.md or AGENTS.md so agents follow your conventions:
+
+## Engineering Principles
+
+- **Architecture:** Favor simple, modular designs with clear boundaries, explicit contracts, and minimal coupling. Avoid premature abstractions.
+- **Code Quality:** Follow consistent conventions, explicit types, and predictable control flow. Handle failures explicitly and avoid silent errors or unjustified fallbacks.
+- **Testing:** Test observable behavior, including meaningful failure paths and edge cases. Add regression tests for bugs and run relevant automated checks.
+- **UI/UX:** Follow established UX practices, responsive design, consistent visual hierarchy, and WCAG 2.2 AA accessibility standards.`;
+
+function withEngineeringPrinciplesTip(output) {
+  return `${output}\n\n${engineeringPrinciplesTip}`;
+}
+
 function formatInstallResult(result) {
   const summary = `Installed ${result.installedCount} skills to ${result.installRoot}.`;
   const removedSkills = result.removedSkills || [];
@@ -144,7 +157,7 @@ export async function run(argv = process.argv.slice(2), {
         results.push(formatInstallResult(result));
       }
 
-      return results.join('\n');
+      return withEngineeringPrinciplesTip(results.join('\n'));
     }
 
     const requestedPlugins = args.includes('--all') ? Object.keys(getSkillGroups()) : ['sdd'];
@@ -163,7 +176,7 @@ export async function run(argv = process.argv.slice(2), {
       version: packageJson.version
     });
 
-    return formatInstallResult(result);
+    return withEngineeringPrinciplesTip(formatInstallResult(result));
   }
 
   if (command === 'uninstall') {

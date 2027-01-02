@@ -1,6 +1,6 @@
 ---
 name: discard-commits
-description: Discard uncommitted changes (no arguments) or undo commits (soft, hard, or revert when pushed), with their local side effects such as migrations, config, dependencies and generated data. Reports first, acts after approval.
+description: Invoke only when the user explicitly calls the "discard-commits" skill. Discard uncommitted changes or undo commits, acting only after approval.
 argument-hint: "[<count> | <commit> | <range>] [--soft | --hard] [--dry-run]"
 disable-model-invocation: true
 ---

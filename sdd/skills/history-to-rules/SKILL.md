@@ -1,6 +1,6 @@
 ---
 name: history-to-rules
-description: Turn what the user repeatedly asked or corrected in past sessions into concise, verified agent instruction files.
+description: Invoke only when the user explicitly calls the "history-to-rules" skill. Turn repeated past asks and corrections into agent instruction files.
 disable-model-invocation: true
 ---
 

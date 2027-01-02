@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Explore a technical question or alternative in conversation, grounded in the current repo, without committing to a spec.
+description: Invoke only when the user explicitly calls the "brainstorm" skill. Explore a technical question in conversation without committing to a spec.
 disable-model-invocation: true
 ---
 

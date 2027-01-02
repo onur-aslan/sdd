@@ -1,6 +1,6 @@
 ---
 name: deep-spec
-description: Conducts an interview-driven design session using a multi-level zoom approach (L5:Domain to L1:Line), producing a structured spec.md under docs/sdd/features/. Use when user mentions "deep-spec", "spec-designer", or wants to design a new feature through guided questioning.
+description: Invoke only when the user explicitly calls the "deep-spec" skill. Design features through guided interviews and write spec.md.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Converse and write the spec in the language the user writes in.
 
 ## Zoom & Tour Integration
 
-**Zoom Levels:** L5:Domain → L4:System → L3:Component → L2:Function → L1:Line
+**Zoom Levels:** L5:Domain (the problem) → L4:System (between modules) → L3:Component (inside a module)
 
 **Tour Tracking:**
 - Track `currentZoom` L{M}: {LevelName} (starts with optimal zoom level)
@@ -54,11 +54,12 @@ C) [Option C title]
 ```
 🎯 Tour {N} complete at L{M}: {LevelName}.
 
-A) Zoom deeper — start Tour {N+1} at L{M-1} (implementation details)
+A) Zoom deeper — start Tour {N+1} at L{M-1} (deeper design details)
 B) Done — finalize spec
 
 ✅ Recommended: [A/B] — [one-line reason based on plan complexity]
 ```
+At L4, recommend B unless I ask to go deeper. L3 is the deepest level: offer only B (omit the A option from the block above).
 
 **If user selects A (Zoom deeper):** Announce `🎯 Starting Tour {N+1} at L{M-1}...`, keep `askedQuestions` intact (do not reset), and Go To Step 2. Probe only new, deeper questions that have not been asked before — never re-ask a question from an earlier tour.
 

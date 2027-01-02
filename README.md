@@ -10,6 +10,10 @@ dependencies. A vague request becomes a reviewable `spec.md`, the spec becomes a
 implementation, and the implementation is checked against the acceptance criteria instead of a chat
 transcript.
 
+**Spec-anchored:** specs stay in the repository after implementation, and `/commit` syncs the specs
+touched by your changes for confirmed business- or system-level decisions —
+[how it works](#spec-anchoring).
+
 **[Quick start](#quick-start)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
 **[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[FAQ](#faq)**
 
@@ -49,7 +53,7 @@ Then, inside your agent:
 
 | Stage | Skill | What you get |
 | --- | --- | --- |
-| **Ask** | `deep-spec` | A tour-based interview (L5→L1 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered design decisions (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
+| **Ask** | `deep-spec` | A tour-based interview (L5→L3 zoom) with ASCII-mock options — fix the spec at the detail layer you want; output: `spec.md` with numbered design decisions (`SP-n`) and user stories (`US-0n` / `AC-0n.m`) |
 | **Build** | `sdd-developer` | One-shot pipeline: baseline checks → implement → review and fix → per-story E2E verification |
 | **Fix** | `bug-fix` | Reproduce → diagnose → fix, with a bounded verify loop before anything is committed |
 
@@ -58,15 +62,15 @@ Then, inside your agent:
 
 ### 1. Ask — the interview is the product
 
-![deep-spec zoom levels: L5 Domain to L1 Line](assets/deep-spec-tour.svg)
+![deep-spec zoom levels: L5 Domain to L3 Component](assets/deep-spec-tour.svg)
 
-`deep-spec` walks the design tree one question at a time (L5:Domain → L4:System → L3:Component →
-L2:Function → L1:Line — from the business domain down to the code line), offers options with a
-recommendation, and exposes assumptions you had not made yet. Unlike Matt Pocock's
+`deep-spec` walks the design tree one question at a time (L5:Domain — the problem → L4:System —
+between modules → L3:Component — inside a module), offers options with a recommendation, and
+exposes assumptions you had not made yet. Unlike Matt Pocock's
 [grill-me](https://github.com/mattpocock/skills), the tour lets you fix the spec at the detail layer
 you want, and every option arrives with an ASCII mock. **L5 and L4 are the critical levels** — the
-recommended home for the interview; descend to L3–L1 only when a weaker model needs finer-grained
-steps. A real question from a real session:
+recommended home for the interview; descend to L3 only when you need inside-a-module details, and
+the tour recommends finalizing at L4. A real question from a real session:
 
 ```text
 🎯 Tour 1 (L5: Domain) — Question 1
@@ -132,7 +136,7 @@ One real artifact from this repository:
 | | SDD Plugin Suite | [GitHub Spec Kit](https://github.com/github/spec-kit) | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | [Kiro](https://kiro.dev/) |
 | --- | --- | --- | --- | --- |
 | Form | Skills + CLI installer | CLI + templates | CLI + skills | IDE / CLI product |
-| How the spec appears | **Tour-based interview** (`deep-spec`, L5→L1 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
+| How the spec appears | **Tour-based interview** (`deep-spec`, L5→L3 zoom) with ASCII-mock options | Command + templates | Command + templates | IDE generates drafts |
 | Verification after build | **Per-story E2E verification** in one-shot pipeline | `converge` step you run | Archive step | In-IDE property checks |
 | Bug workflow | **Bounded fix-and-verify loop** | Bug-fix extension | — | Bug analysis in IDE |
 | Agents | any via skills.sh | 40+ | 30+ | Kiro only |
@@ -153,13 +157,43 @@ in whatever agent they already use.
 Spec ceremony pays off when the work has to survive across sessions, agents, or people. It is the
 wrong tool for a 40-line change.
 
+## Spec anchoring
+
+SDD is spec-anchored by process: specs stay in the repository after implementation, and `/commit`
+syncs the specs touched by your changes for confirmed decisions.
+
+- Confirmed changes: existing specs without new SP entries may be updated for business-level (L5) or
+  system-level (L4) decisions, and the edit is proposed and committed with the code after your approval.
+  Creating a new feature spec or adding a new SP requires a business-level decision. A new business
+  capability gets a new feature spec in the same commit; a removed business feature or obsolete spec is
+  proposed for deletion in the same commit.
+- Component/implementation-only or uncertain changes: no spec change is proposed; the spec is left
+  unchanged.
+- Not enforced: commits made without `/commit` are not checked, the check is done by an LLM, and no
+  tests or CI verify that specs match the code.
+
+"Spec-anchored" follows Böckeler's definition: the spec is kept after the task and used to evolve and
+maintain the feature [1]. Piskala's stricter discussion names automated checks, typically tests, as
+the way to keep spec and code aligned [2]. SDD does not add that layer.
+
+### References
+
+1. B. Böckeler, "Understanding Spec-Driven-Development: Kiro, spec-kit, and Tessl", martinfowler.com, 2025.
+   https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html
+2. D. B. Piskala, "Spec-Driven Development: From Code to Contract in the Age of AI Coding Assistants", arXiv:2602.00180 (preprint), 2026.
+   https://arxiv.org/abs/2602.00180
+3. GitHub Spec Kit, "How to persist specifications after delivery".
+   https://github.com/github/spec-kit/blob/main/docs/how-to/persisting-specs.md
+
 ---
 
 ## Installation
 
 The installer copies skills into your agent's directory; it never clones the repository. It also
 registers the Playwright MCP server for that target (Claude Code is configured through
-`claude mcp add`).
+`claude mcp add`). After a successful install it prints a suggested `## Engineering Principles`
+section to add to your project's `CLAUDE.md` or `AGENTS.md`; the installer does not edit those
+files. See [Installation details](docs/installation.md#engineering-principles-suggestion).
 
 ### Option 1: npm package (recommended)
 
@@ -263,11 +297,13 @@ approval.
 ### Workflow and Utility Skills
 
 The remaining skills support the core workflow: `/bug-fix` reproduces, diagnoses, and fixes bugs;
-`/load-project-features` generates specs from an existing codebase; `/brainstorm` explores options
-before a spec; `/commit` reviews and commits changes; `/discard-commits` undoes uncommitted changes
-or commits with their local side effects; `/merge` lands a branch onto the target after
-your approval; `/runbook` generates an upgrade or install runbook; `/history-to-rules` turns
-repeated corrections into project instructions; and `/afk` runs autonomously end-to-end.
+`/load-project-features` generates business-level specs for core features from an existing codebase;
+`/brainstorm` explores options before a spec; `/commit` reviews and commits changes;
+`/discard-commits` undoes uncommitted changes or commits with their local side effects;
+`/dual-doc` writes a document twice — a short brief for a human and a detailed one for an agent;
+`/merge` lands a branch onto the target after your approval; `/runbook` generates an upgrade or
+install runbook; `/history-to-rules` turns repeated corrections into project instructions; and
+`/afk` runs autonomously end-to-end.
 
 Release, deployment and incident investigation differ from one environment to another, so they are
 handled conversationally under `/ask-first` — describe what you need ("take a release", "deploy to
@@ -278,10 +314,11 @@ staging", "investigate this outage") and every state-changing step waits for you
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
 | `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
-| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, commit them as clean commits, and push when a remote exists |
+| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, sync related specs for confirmed decisions and propose new or deleted specs, commit them as clean commits, and push when a remote exists |
 | `discard-commits` | `/discard-commits [<count> \| <commit> \| <range>] [--soft \| --hard] [--dry-run]` | Undo uncommitted changes or commits (soft, hard, or revert when pushed) together with their local side effects — migrations, config, dependencies, generated data — reporting first and acting only after approval |
+| `dual-doc` | `/dual-doc <source> <purpose> [output folder]` | Write one document in two versions: a short brief for a human and a detailed one for an agent |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
-| `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
+| `load-project-features` | `/load-project-features` | Discover existing core business-level project features from the codebase and generate a spec for each |
 | `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; after your approval it lands the branch onto the target with a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |
 | `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
 
@@ -317,6 +354,22 @@ options (including adding nothing), separate verified facts from assumptions, an
 recommendation with what would change it. When the discussion concludes, it offers a handoff under
 `docs/handoffs/`; with approval it commits only that file and pushes when a remote exists, then
 suggests `/ask-first` for small changes or `/deep-spec` for large ones.
+
+### commit
+
+`/commit` syncs related specs only for confirmed decisions: existing specs can be updated for
+business-level or system-level changes, while new spec files and new SP entries require a
+business-level decision. A new business capability gets a new feature spec, and obsolete specs are
+proposed for deletion. Component/implementation-only or uncertain changes get no spec proposal.
+Commits made without it are not checked.
+
+### dual-doc
+
+`/dual-doc` writes one document in two versions from the same facts, in the requested language: a
+short HTML brief for a human (`<name>-for-human.html`) and a detailed Markdown document — or a wiki
+past ~400 lines — for an agent (`<name>-for-agent.md`), with shared IDs for decisions, risks,
+actions and open questions. Outputs default to `docs/handoffs/<name>/`, and the human page starts
+from the bundled self-contained template with light and dark themes and a theme toggle.
 
 ---
 

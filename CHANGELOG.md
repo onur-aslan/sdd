@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] - 2027-01-02
+
+### Added
+- After a successful `sdd install`, the CLI prints a one-time tip suggesting an `## Engineering Principles` section (Architecture, Code Quality, Testing, UI/UX) to add to the project's `CLAUDE.md` or `AGENTS.md`; the installer does not modify those files.
+- `dual-doc` skill: writes one document in two versions — a short HTML brief for a human and a detailed Markdown document (or wiki) for an agent — from one set of facts, in the requested language, with a self-contained HTML template that has light and dark themes and a theme toggle, IDed decisions, risks, actions and open questions, and optional Mermaid or inline SVG diagrams.
+
+### Changed
+- `load-project-features` now spawns one spec writer subagent for all selected core features instead of one parallel subagent per feature, and generates business-level (L5) specs only: actors, capabilities, business rules, and user-visible outcomes without technical implementation details or Visual Mock sections. It records only decisions directly confirmed by the code; supporting and utility features are left out, and the user can add them later, for example through `/commit`.
+- Existing feature specs under `docs/sdd/features/` were reduced to the core features: non-core spec files were deleted, technical implementation details and Visual Mock sections were removed from the remaining specs with their SP, US, and AC IDs preserved, and the remaining specs were synced with the current skill behavior at the business level.
+- `deep-spec` zoom ladder narrowed from five levels (L5:Domain → L1:Line) to three: L5:Domain (the problem) → L4:System (between modules) → L3:Component (inside a module); `L2:Function` and `L1:Line` are removed. End of tour now recommends Done at L4 unless the user asks to zoom deeper, and offers only Done at L3. The zoom-deeper hint now reads "deeper design details".
+- Every skill description now states it must be invoked only when the user explicitly names the skill; inference-style "Use when ..." triggers were removed, and the `spec-designer` alias for `deep-spec` was dropped.
+- `commit` now checks specs under `docs/sdd/features/` whose described behaviour the changes touch and syncs only confirmed decisions: creating a new spec or adding a new SP requires a business-level decision, existing specs may also be updated for system-level decisions, component/implementation-only or uncertain changes get no spec proposal, a new business capability gets a new feature spec from the code, and a removed business feature or obsolete spec is proposed for deletion in the same commit after approval. The README documents spec anchoring, its limits, and references.
+- Updated the README interview description, comparison table, and the `deep-spec-tour.svg` diagram to the three-level ladder.
+- Bumped the package, `plugin.json`, and marketplace metadata to `6.2.0`.
+
 ## [6.1.1] - 2026-12-29
 
 ### Added

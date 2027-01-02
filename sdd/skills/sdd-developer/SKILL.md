@@ -1,6 +1,6 @@
 ---
 name: sdd-developer
-description: Implement spec.md through baseline checks, sequential subagents, review and fix, and per-story E2E verification.
+description: Invoke only when the user explicitly calls the "sdd-developer" skill. Implement spec.md end-to-end with review, fix, and E2E verification.
 argument-hint: "[spec.md] [max_turns] [--no-verify]"
 disable-model-invocation: true
 ---
