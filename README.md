@@ -10,8 +10,9 @@ dependencies. A vague request becomes a reviewable `spec.md`, the spec becomes a
 implementation, and the implementation is checked against the acceptance criteria instead of a chat
 transcript.
 
-**Spec-anchored:** specs stay in the repository after implementation, and `/commit` checks the
-specs touched by your changes — [how it works](#spec-anchoring).
+**Spec-anchored:** specs stay in the repository after implementation, and `/commit` syncs the specs
+touched by your changes for confirmed business- or system-level decisions —
+[how it works](#spec-anchoring).
 
 **[Quick start](#quick-start)** · **[What it does](#what-it-does)** · **[Worked example](#worked-example)** ·
 **[Installation](#installation)** · **[Skills reference](#sdd-plugin)** · **[FAQ](#faq)**
@@ -159,11 +160,15 @@ wrong tool for a 40-line change.
 ## Spec anchoring
 
 SDD is spec-anchored by process: specs stay in the repository after implementation, and `/commit`
-checks the specs touched by your changes.
+syncs the specs touched by your changes for confirmed decisions.
 
-- Clear behaviour changes: the spec edit is proposed and committed with the code after your approval.
-  A new feature gets a new feature spec in the same commit.
-- Ambiguous points: the spec is left unchanged unless you pick them.
+- Confirmed changes: existing specs without new SP entries may be updated for business-level (L5) or
+  system-level (L4) decisions, and the edit is proposed and committed with the code after your approval.
+  Creating a new feature spec or adding a new SP requires a business-level decision. A new business
+  capability gets a new feature spec in the same commit; a removed business feature or obsolete spec is
+  proposed for deletion in the same commit.
+- Component/implementation-only or uncertain changes: no spec change is proposed; the spec is left
+  unchanged.
 - Not enforced: commits made without `/commit` are not checked, the check is done by an LLM, and no
   tests or CI verify that specs match the code.
 
@@ -292,12 +297,13 @@ approval.
 ### Workflow and Utility Skills
 
 The remaining skills support the core workflow: `/bug-fix` reproduces, diagnoses, and fixes bugs;
-`/load-project-features` generates specs from an existing codebase; `/brainstorm` explores options
-before a spec; `/commit` reviews and commits changes; `/discard-commits` undoes uncommitted changes
-or commits with their local side effects; `/dual-doc` writes a document twice — a short brief for a
-human and a detailed one for an agent; `/merge` lands a branch onto the target after
-your approval; `/runbook` generates an upgrade or install runbook; `/history-to-rules` turns
-repeated corrections into project instructions; and `/afk` runs autonomously end-to-end.
+`/load-project-features` generates business-level specs for core features from an existing codebase;
+`/brainstorm` explores options before a spec; `/commit` reviews and commits changes;
+`/discard-commits` undoes uncommitted changes or commits with their local side effects;
+`/dual-doc` writes a document twice — a short brief for a human and a detailed one for an agent;
+`/merge` lands a branch onto the target after your approval; `/runbook` generates an upgrade or
+install runbook; `/history-to-rules` turns repeated corrections into project instructions; and
+`/afk` runs autonomously end-to-end.
 
 Release, deployment and incident investigation differ from one environment to another, so they are
 handled conversationally under `/ask-first` — describe what you need ("take a release", "deploy to
@@ -308,11 +314,11 @@ staging", "investigate this outage") and every state-changing step waits for you
 | `afk` | `/afk` | Work autonomously end-to-end without questions, approvals, or progress updates; return one final report |
 | `brainstorm` | `/brainstorm <question or idea>` | Explore a technical question or alternative in conversation, grounded in the repo, with an optional handoff under `docs/handoffs/` |
 | `bug-fix` | `/bug-fix "<description>" [max_turns] [--output json]` | Autonomously reproduce, diagnose, and fix bugs with a bounded fix-and-verify loop; `--output json` commits the verified fix and returns a structured JSON result |
-| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, check related specs for behaviour changes, commit them as clean commits, and push when a remote exists |
+| `commit` | `/commit [--branch [<name>]]` | Review current changes, clean up Playwright artifacts, sync related specs for confirmed decisions and propose new or deleted specs, commit them as clean commits, and push when a remote exists |
 | `discard-commits` | `/discard-commits [<count> \| <commit> \| <range>] [--soft \| --hard] [--dry-run]` | Undo uncommitted changes or commits (soft, hard, or revert when pushed) together with their local side effects — migrations, config, dependencies, generated data — reporting first and acting only after approval |
 | `dual-doc` | `/dual-doc <source> <purpose> [output folder]` | Write one document in two versions: a short brief for a human and a detailed one for an agent |
 | `history-to-rules` | `/history-to-rules` | Turn what the user repeatedly asked or corrected in past sessions into concise agent instruction files |
-| `load-project-features` | `/load-project-features` | Discover existing project features from the codebase and generate a spec for each |
+| `load-project-features` | `/load-project-features` | Discover existing core business-level project features from the codebase and generate a spec for each |
 | `merge` | `/merge <branch> [target-branch]` | Merge branches into a reviewable integration branch: riskless conflicts auto-resolved, risky ones decided by you one at a time; after your approval it lands the branch onto the target with a PR/MR via `gh`/`glab`, syncs the target, and deletes the branch |
 | `runbook` | `/runbook <current> <target> [--lang <code>]` or `/runbook --install <target>` | Generate a self-contained HTML upgrade or install runbook between two refs |
 
@@ -351,8 +357,11 @@ suggests `/ask-first` for small changes or `/deep-spec` for large ones.
 
 ### commit
 
-`/commit` checks related specs for behaviour changes and creates a new feature spec for a new
-feature. Commits made without it are not checked.
+`/commit` syncs related specs only for confirmed decisions: existing specs can be updated for
+business-level or system-level changes, while new spec files and new SP entries require a
+business-level decision. A new business capability gets a new feature spec, and obsolete specs are
+proposed for deletion. Component/implementation-only or uncertain changes get no spec proposal.
+Commits made without it are not checked.
 
 ### dual-doc
 

@@ -18,7 +18,7 @@ Usage: `[--branch [<name>]]`
 2. Review all remaining uncommitted changes and split unrelated ones into separate commits.
 3. Keep secrets, debug leftovers and accidental files out, and report them.
 4. Run the tests and lint relevant to the changes. Report failures and anything not run.
-5. Spec check: if `docs/sdd/features/` exists, check only specs whose behaviour the changes touch: unchanged → one line; clear change → same-commit spec edit; new feature → new `docs/sdd/features/<name>/spec.md` from the code in the same commit; ambiguous → optional and excluded from plan approval unless picked by name. Never renumber or reuse SP/US/AC IDs; write specs after approval.
+5. Spec check: if `docs/sdd/features/` exists, check affected specs. Creating a new `spec.md` or adding a new SP requires a confirmed business-level (L5) decision; editing an existing spec without adding SPs may also reflect a confirmed system-level (L4) decision. Component/implementation-only or uncertain changes → no spec change (say so). Confirmed change at an accepted level → same-commit edit; new business capability → new spec from code; removed business capability or obsolete spec → same-commit deletion proposal. Never renumber or reuse IDs; write or delete specs after approval.
 6. Write each message in the repo's existing style, or Conventional Commits. State what changed and why.
 7. For any new config, env, migration or manual deployment action, note it so `/runbook` can capture it.
 8. Show the planned commits and the push (remote, branch, every commit that will be pushed), and wait for approval. Then commit and push.

@@ -7,7 +7,7 @@ The `ask-first` skill enables a persistent approval mode for the session. While 
 
 ### Activation and Persistence
 
-**SP-1 — The skill is named `ask-first`, is explicitly invoked only, and is defined in `sdd/skills/ask-first/SKILL.md`.**
+**SP-1 — The skill is named `ask-first` and is explicitly invoked only.**
 
 **SP-2 — AskFirst stays active for the whole session across topic changes and long context; only an explicit user instruction such as "stop askfirst" or "normal mode" disables it, while a task request or implied intent does not. If uncertain, it stays active.**
 
@@ -23,7 +23,7 @@ The `ask-first` skill enables a persistent approval mode for the session. While 
 
 ### Verification
 
-**SP-7 — The agent verifies work against the approved plan and acceptance criteria using appropriate tools such as Playwright MCP, Python, curl, CLI, tests, logs, and build tools.**
+**SP-7 — The agent verifies work against the approved plan and acceptance criteria using appropriate verification tools.**
 
 **SP-8 — Fixes and re-verification stay within the approved plan; otherwise the agent requests re-approval.**
 

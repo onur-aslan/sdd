@@ -1,15 +1,15 @@
 Task tool (explore):
-description: "Identify features by tracing vertical slices from top layer to bottom external interfaces"
+description: "Identify core business-level features from user capabilities and domain boundaries"
 
 prompt:
 ```
-Explore the codebase to identify features by tracing flows from top layer to bottom external interfaces.
+Explore the codebase to identify core business-level (L5: Domain) features.
 
 ## Input Context
 
 You will be given:
-- **Layer structure:** [from External Interface Analysis]
-- **Bottom external interfaces:** [from External Interface Analysis]
+- **Domain capabilities:** [from Domain Analysis]
+- **Data boundaries:** [from Domain Analysis]
 
 ## CRITICAL: Exploration Discipline
 
@@ -17,42 +17,47 @@ You will be given:
 - Describe **ONLY** what exists — no improvements, alternatives, or prescriptive language
 - Avoid: `should`, `could`, `would be better if`, `olmalı`, `daha iyi olur`
 
-## Trace Vertical Slices
+## Business-Level Decisions Only
 
-A **vertical slice** is a complete flow from one top interface (entry point) to one bottom external interface.
+Report only business-level decisions: actors, user capabilities, business rules, invariants, data
+boundaries, and user-visible outcomes. Do **not** report technical layers, files, components,
+functions, endpoints, schemas, libraries, implementation steps, or refactors.
 
-For each vertical slice, identify:
-1. **Entry point:** Which route/page/component starts this flow?
-2. **Path:** What components/handlers/services does it traverse?
-3. **Exit point:** Which bottom external interface does it reach?
+Only report decisions directly confirmed by the code. Do not guess; if you are not sure, leave it
+out.
 
-## Group Vertical Slices into Features
+## Identify Core Domain Features
 
-**Key Rule:** Vertical slices that share the same **user capability** or **data boundary** belong to the same feature.
+A core feature is a capability central to the product's main purpose for its primary actors.
+Supporting, secondary, admin, settings, and utility features are not core; the user can add them
+later.
 
-Group vertical slices by:
-- **User Journey:** What complete user capability does this enable?
-- **Data Boundary:** What records/entities does this operate on?
-- **Entry Point Proximity:** Where does the user interact?
+Group related capabilities into one core feature; do not create a separate feature for each
+capability, screen, or command.
+
+Group capabilities by:
+- **User Capability:** What complete capability does this enable for an actor?
+- **Data Boundary:** What domain entities/aggregates does this operate on?
+- **Domain Rules:** Which business rules and invariants govern this capability?
 
 | ✅ Group Together | ❌ Don't Group By |
 |-------------------|-------------------|
 | "Create, view, edit, delete User" | Technical layers (UI/API/DB) |
 | "All auth-related flows" | File types |
-| Same entity/aggregate | Implementation steps |
+| Same domain entity/aggregate | Implementation steps |
 | | Separate CRUD operations |
 
 Assign a **feature key** to each group: lowercase, hyphen-separated (e.g., `auth`, `user-management`, `catalog`).
 
 ## Report Format
 
-For each **feature** (group of vertical slices):
+For each **core domain feature**:
 
 - **Feature key:** `feature-key`
-- **Feature name:** (generic, user-capability based)
-- **Vertical slices included:** [list of top→bottom flows]
-- **Entry points:** [routes, pages, components]
-- **Bottom interfaces:** [DB tables, external APIs touched]
-- **Current behavior:** [what the feature does, no commentary]
-- **Data flow:** [how data moves through vertical slices]
+- **Feature name:** (generic, domain-capability based)
+- **Actors:** [actors that use this capability]
+- **Capabilities included:** [user/domain capabilities]
+- **Business rules:** [business rules and invariants confirmed in the code]
+- **Data boundary:** [business data/aggregates operated on]
+- **Current behavior:** [what the feature does for its actors, confirmed by the code, no commentary]
 ```

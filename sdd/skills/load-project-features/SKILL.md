@@ -1,20 +1,20 @@
 ---
 name: load-project-features
-description: Invoke only when the user explicitly calls the "load-project-features" skill. Scan the codebase and write a spec for each existing feature.
+description: Invoke only when the user explicitly calls the "load-project-features" skill. Scan the codebase and write a business-level spec for each core feature.
 disable-model-invocation: true
 ---
 
-Scan the codebase to identify existing features and spawn one subagent to write the specs.
+Scan the codebase at the business level (L5: Domain) to find core features and write their specs. Record only decisions the code confirms.
 
 ---
 
 ## Workflow
 
-### Step 1: External Interface Analysis
+### Step 1: Domain Analysis
 
-**Announce:** "Step 1: Analyzing external interfaces..."
+**Announce:** "Step 1: Analyzing domain capabilities..."
 
-Analyze the codebase to identify architectural layers and external interfaces. Show layers as ASCII diagram and list all bottom external interfaces.
+Identify business-level capabilities, actors, rules, and data boundaries — not technical layers. Show the domain map as an ASCII diagram and list the capabilities.
 
 ---
 
@@ -22,19 +22,15 @@ Analyze the codebase to identify architectural layers and external interfaces. S
 
 **Announce:** "Step 2: Discovering features..."
 
-Spawn an Explore subagent with the prompt from [references/explorer-prompt.md](references/explorer-prompt.md).
+Spawn an Explore subagent with [references/explorer-prompt.md](references/explorer-prompt.md), passing the domain capabilities and data boundaries from Step 1.
 
-Pass the layer structure and bottom external interfaces from Step 1 as input context.
-
-Wait for the Explore agent to complete.
+Wait for it to complete. It reports only code-confirmed business decisions and leaves uncertain behavior out.
 
 ---
 
-### Step 3: Select Features
+### Step 3: Select Core Features
 
-Show the user the list of identified features.
-
-Process all identified features. If the user specified particular features when invoking this skill, process only those.
+Show the core feature list and process all of them. Supporting, secondary, admin, settings, and utility features are left out; the user can add them later, e.g. via `/commit`.
 
 ---
 
@@ -42,9 +38,7 @@ Process all identified features. If the user specified particular features when 
 
 **Announce:** "Step 4: Spawning spec writer subagent..."
 
-1. Spawn one general-purpose subagent with the prompt from [references/spec-writer-prompt.md](references/spec-writer-prompt.md)
-2. Pass the selected features from Step 3 as input context, with each feature's name, key, and description
-3. Wait for the subagent to complete
+Spawn one general-purpose subagent with [references/spec-writer-prompt.md](references/spec-writer-prompt.md), passing the selected core features from Step 3 with their name, key, actors, capabilities, domain rules, data boundary, and current behavior. Wait for it to complete.
 
 ---
 
